@@ -1,12 +1,6 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// The Librarian isn't part of 1.0. It's tested against the 0.4 release it was written for.
 export default defineConfig({
-  resolve: {
-    alias: [
-      { find: "@lovelaces-io/storyteller/store/file", replacement: fileURLToPath(new URL("../core/src/store/file.ts", import.meta.url)) },
-      { find: "@lovelaces-io/storyteller", replacement: fileURLToPath(new URL("../core/src/index.ts", import.meta.url)) },
-    ],
-  },
   test: { environment: "node" },
 });

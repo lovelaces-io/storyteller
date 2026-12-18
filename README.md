@@ -6,329 +6,256 @@
 [![license](https://img.shields.io/npm/l/@lovelaces-io/storyteller)](LICENSE)
 [![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 
-Lightweight TypeScript logging library that treats logs as **stories** — beats reported as they happen, emitted as a single structured record.
+Log a piece of work as one object: a story.
 
-Zero dependencies. TypeScript-first. One record per story — and a live stream when you want to watch it happen.
+Storyteller is a small TypeScript logging library. Each request, job or agent run adds a moment for each step. When the work ends, the story is logged once, as one record you can read top to bottom, store as one row, and build tools on. It has no dependencies.
 
-## Why Storyteller?
+## Why
 
-**Before:** 47 scattered `console.log` lines. Something broke. Good luck figuring out what happened.
+When lots of people use an app at once, their log lines mix together. Here are three checkouts running at the same time:
 
 ```
-[14:30:00] User clicked checkout
-[14:30:00] Validating cart...
-[14:30:01] Cart valid
-[14:30:01] Charging card...
-[14:30:03] ERROR: gateway timeout
-[14:30:03] Retrying...
-[14:30:04] Charge succeeded
+14:30:00.140  [a41] checkout started
+14:30:00.152  [b07] checkout started
+14:30:00.388  [a41] cart valid, 3 items
+14:30:00.402  [c19] checkout started
+14:30:01.010  [a41] charging card via stripe
+14:30:01.640  [b07] charged, 2 items
+14:30:03.015  [a41] ERROR gateway timeout
+14:30:03.020  [c19] cart valid, 1 item
+14:30:04.122  [a41] charge succeeded
 ```
 
-**After:** One story. One record. The whole picture.
+To learn what happened to a41, you read every line. With Storyteller, a41 is one story:
 
-```json
-{
-  "level": "Warning",
-  "title": "Payment retry succeeded",
-  "durationMs": 4000,
-  "notes": [
-    { "timestamp": "14:30:00", "note": "User clicked checkout" },
-    { "timestamp": "14:30:01", "note": "Cart validated", "what": { "items": 3 } },
-    { "timestamp": "14:30:03", "note": "Card declined", "error": { "message": "gateway timeout" } },
-    { "timestamp": "14:30:04", "note": "Retry succeeded" }
-  ]
-}
 ```
+snag  Checkout {order=a41}  checkout · 4.0s · 4 moments
+14:30:00  Cart checked  {items=3}
+14:30:01  Charging card  @stripe
+14:30:03  snag  Gateway timeout, retrying
+          why: gateway timeout
+14:30:04  Charge succeeded  {amount=4200}
+```
+
+That's what you see in the terminal. Your database, a file or an agent gets the same story as one JSON object.
 
 ## Install
 
 ```sh
-npm install @lovelaces-io/storyteller
+npx @lovelaces-io/storyteller init
 ```
 
-## Quick Start
+This installs the package, writes a `storyteller.ts` (or `.js`) with one `teller` for your project, and adds a short guide to `AGENTS.md` so the agents in your repo log the same way. It's safe to run again.
+
+To install only the package: `npm install @lovelaces-io/storyteller`.
+
+## Your first story
+
+Make one teller for the app. Then tell a story for each piece of work.
 
 ```ts
-import { Storyteller } from "@lovelaces-io/storyteller";
+import { storyteller } from "@lovelaces-io/storyteller";
 
-const story = new Storyteller({
-  origin: { who: "checkout-service", where: { app: "web" } },
-});
+export const teller = storyteller({ who: "checkout" });
 
-story.report("User submitted payment", { what: { amount: 49.99 } });
-story.report("Charging card", { where: "stripe" });
-story.finish("Payment completed");
-```
-
-Beats are collected, sorted chronologically, and emitted as one structured record to your audiences.
-
-## Watch It Happen
-
-Set narration to `live` and each beat is emitted the moment you report it — the record still lands at the end.
-
-```ts
-const story = new Storyteller({
-  origin: { who: "sync-agent" },
-  narration: "live",
-});
-
-story.report("Fetching invoices", { what: { source: "stripe" } });
-story.report("Rate limited, backing off", { level: "warn" });
-story.finish("Sync complete");
-```
-
-```
-05:36:50  info  sync-agent  Fetching invoices  {source=stripe}
-05:36:50  warn  sync-agent  Rate limited, backing off
-```
-
-Or leave the code alone and set `STORYTELLER_NARRATION=live`.
-
-Every beat carries `storyId` and a gap-free `sequence`, so a consumer holding the stream can reassemble exactly the record collected narration would have produced. Nothing is lost either way.
-
-## Feed It Anything
-
-`report()` takes any value. No pre-flattening, no defensive stringifying.
-
-```ts
-story.report(await response.json());
-story.report(caughtError);              // cause chain preserved
-story.report(new Map([["region", "us-east"]]));
-story.report({ message: "Job queued", jobId: 7 });
-```
-
-Circular references become `[Circular → path]`. Secret-looking keys become `[redacted]`. Oversized values get an explicit `{ "@truncated": … }` marker rather than disappearing. The normalizer never throws — a hostile object cannot break your logging.
-
-## Nested Work
-
-Real work nests. `chapter()` gives you a child storyteller whose stories link back to the parent:
-
-```ts
-story.report("Starting sync");
-
-for (const account of accounts) {
-  const chapter = story.chapter({ origin: { what: account.id } });
-  chapter.report("Fetching invoices");
-  chapter.finish(`Synced ${account.id}`);
+export async function checkout(cart: Cart) {
+  await teller.story("Checkout", { what: { order: cart.orderId } }, async (story) => {
+    story("Cart checked", { what: { items: cart.size } });
+    story("Charging card", { where: "stripe" });
+    await charge(cart);
+  });
 }
-
-story.finish("Sync complete");
 ```
 
-Each chapter is a complete record of its own, carrying `parentStoryId`. Follow that field to rebuild the whole run as a tree. Chapters share the parent's audiences and inherit its settings.
+The story ends when the function returns. If it throws, the story fails with the error as its `why`, and the error is rethrown, so your own handling still runs. Work running at the same time stays in separate stories.
 
-## Teach Your Agents
+## What a story is
 
-Run `npx @lovelaces-io/storyteller init` to set up a project in one command — it installs the package, writes a configured storyteller, and adds the block below to your `AGENTS.md`.
+Every moment has the same fields, in the same order: `description`, `who`, `what`, `where`, `when` and `why`. `when` is added for you, and fields you leave out are left out. The description is optional but worth writing: it's the line a person reads first.
 
-Or paste it yourself. Every agent that works in the repo will read it:
+```json
+{
+  "description": "Checkout",
+  "who": "checkout",
+  "what": { "order": "a41" },
+  "when": "2026-12-17T14:30:00.140Z",
+  "status": "snag",
+  "took": 3982,
+  "moments": [
+    { "description": "Cart checked", "what": { "items": 3 }, "when": "2026-12-17T14:30:00.388Z" },
+    { "description": "Charging card", "where": "stripe", "when": "2026-12-17T14:30:01.010Z" },
+    { "description": "Gateway timeout, retrying", "when": "2026-12-17T14:30:03.015Z", "why": "gateway timeout" },
+    { "description": "Charge succeeded", "what": { "amount": 4200 }, "when": "2026-12-17T14:30:04.122Z" }
+  ]
+}
+```
+
+A story's `status` is `ok`, `snag` or `failed`. A moment with a `why` is a snag: the work went on, but something is worth a look. `took` is in milliseconds.
+
+## Hand it anything
+
+`what`, `where` and `why` take any value. No flattening, and no `JSON.stringify` first.
+
+```ts
+story("Stripe answered", { what: await response.json() });
+story("Retrying", { why: error });          // the cause chain comes too
+story("Routed", { where: new Map([["region", "us-east"]]) });
+```
+
+Circular references, very large values and secret-looking keys are handled for you. Logging never throws, so a strange object can't break your app.
+
+## Bigger work
+
+A chapter is a story inside a story. It lands in its parent's moments, with its own status and time.
+
+```ts
+await teller.story("Nightly sync", async (story) => {
+  for (const account of accounts) {
+    await story.chapter("Reconcile account", async (chapter) => {
+      chapter("Matched payments", { what: { account: account.id } });
+    });
+  }
+});
+```
+
+For work that spans callbacks or events, open the story yourself and close it once:
+
+```ts
+const story = teller.begin("Import");
+// ...later
+await story.end();             // or: await story.fail(error)
+```
+
+## Watch it as it happens
+
+```sh
+STORYTELLER_LIVE=1 node sync.js
+```
+
+```
+05:36:50  Sync invoices  Fetching invoices  {source=stripe}
+05:36:50  Sync invoices  snag  Rate limited, backing off
+          why: 429 from stripe
+```
+
+Each moment prints as soon as you add it, and the whole story still prints at the end. For a program to read, `STORYTELLER_FORMAT=json` prints one JSON object per story.
+
+## Send it anywhere
+
+An audience is a function that gets every finished story. `teller.story()` waits until each one has it.
+
+```ts
+import { appendFile } from "node:fs/promises";
+
+export const teller = storyteller({
+  who: "checkout",
+  audiences: [
+    (story) => appendFile("stories.jsonl", JSON.stringify(story) + "\n"),
+    (story) => story.status === "failed" && notifyChannel(story.description),
+  ],
+});
+```
+
+If an audience fails, the error is reported once, named, and the app keeps going. In a short script, `await teller.flush()` before exit.
+
+Saving to a database? Save the story as one JSON column, any shape you like, or use the standard columns: `db.insert("stories", row(story))`. `momentRows(story)` gives one row per moment. Both are in the [API](docs/API.md).
+
+## Good stories
+
+A few habits get the most out of every story, for the people and the agents who read them later.
+
+- **One story per piece of work.** A request, a job, an agent's run. One teller for the whole app.
+- **Use the same name every time.** Keep the description the same and put ids in `who`, `what` or `where`: `teller.story("Checkout", { what: { order: order.id } }, work)`, not `` `Checkout ${order.id}` ``. Then the same problem is counted as one, and you can still find any order.
+- **Use who, what and where.** `who` is who's doing the work: a service, a worker, an agent. `what` is what it's working on, or what came back. `where` is where it ran, or what it called. Use ids, not people's details.
+- **Give every snag a why.** A retry, a fallback, a slow answer: say why. It's the first thing a reader looks for.
+- **Pass errors as they are.** Don't `JSON.stringify` them, and don't `catch` them just to log.
+- **Use chapters for steps that repeat.** Each account, file or page gets its own status and time, so the slow one stands out.
+- **Read them back with storyreader.** `recap` for a period, `gist` for one story, `read` for all of it.
+
+## Settings
+
+Every setting is optional. A setting in code always wins; `STORYTELLER_*` env vars fill in what code leaves out.
+
+| Setting | What it does | Env var |
+|---|---|---|
+| `who` | Who tells these stories: an app, a service, a job | |
+| `where` | Where they run, on every story | |
+| `live` | Print each moment as it happens | `STORYTELLER_LIVE=1` |
+| `format` | `"text"`, `"json"` or `"none"` | `STORYTELLER_FORMAT` |
+| `colors` | Color the text output. Default: only at a terminal | `STORYTELLER_COLOR`, `NO_COLOR` |
+| `redact` | `false` to turn off redaction, or a function run on every text value after the built-in rules | |
+| `audiences` | Functions that get every finished story | |
+| `onAudienceError` | Called with the error and the audience's name | |
+
+## For agents
+
+`init` adds this guide to `AGENTS.md`. Or paste it in yourself.
 
 <details>
-<summary>Agent guidance block</summary>
+<summary>The guide agents read</summary>
 
 ## Logging with Storyteller
 
-This project uses [Storyteller](https://github.com/lovelaces-io/storyteller). Narrate multi-step work as you do it, then finish once.
+This project uses [Storyteller](https://github.com/lovelaces-io/storyteller). Wrap each piece of work in a story and add a moment for each step. The story is logged once, as one record, when the work ends.
 
 ```ts
-import { useStoryteller } from "@lovelaces-io/storyteller";
+import { teller } from "./storyteller";
 
-const story = useStoryteller({ origin: { who: "sync-job" } });
+await teller.story("Sync invoices", async (story) => {
+  story("Fetched invoices", { what: { source: "stripe", count: invoices.length } });
+  story("Rate limited, backing off", { why: "429 from stripe" });
 
-story.report("Fetching invoices", { what: { source: "stripe" } });
-story.report("Rate limited, backing off", { level: "warn" });
-story.report(await response.json());
-
-story.finish("Sync complete");
-// on failure: story.finish("Sync failed", { level: "oops", error });
+  for (const account of accounts) {
+    await story.chapter("Reconcile account", async (chapter) => {
+      chapter("Matched payments", { what: { account: account.id } });
+    });
+  }
+});
 ```
 
-For nested work, open a chapter. Each becomes its own record, linked to the parent:
-
-```ts
-for (const account of accounts) {
-  const chapter = story.chapter({ origin: { what: account.id } });
-  chapter.report("Reconciling");
-  chapter.finish(`Synced ${account.id}`);
-}
-```
+Each moment is `{ description, who, what, where, when, why }`. `when` is added for you. A moment with a `why` is a snag: the work went on, but something is worth a look.
 
 Things that are easy to get wrong:
 
-- **Hand it the object.** `report()` takes any value — errors, API responses, Maps, class instances — and structures it safely, including circular references. Never `JSON.stringify` first.
-- **One storyteller per logical operation**, not one per step. Separate instances fragment the work into disconnected stories.
-- **Order beats by `sequence`, not arrival time.** Audiences are async and a slow one lands late.
-- **`.to()` is synchronous.** Call it immediately after `finish()`, never after an `await`.
-- **Report before finishing.** `finish()` clears the notes; anything reported after belongs to the next story.
+- **Pass values as they are.** `what` takes any value: errors, API responses, Maps, class instances. Never `JSON.stringify` it first.
+- **One teller, one story per piece of work.** Import `teller` from `storyteller.ts`. Don't create a storyteller per request or per step.
+- **Let it throw.** When the work throws, the story fails with the error as its `why`, and the error is rethrown. Don't catch an error just to log it.
+- **Work that spans callbacks:** `const story = teller.begin("Import")`, then `story.end()` or `story.fail(error)`.
+- **Add moments before the work returns.** A moment added after the story ends is ignored, with one warning.
+- **Use the same name every time.** Keep the description the same. Ids go in `who`, `what` or `where`: `teller.story("Checkout", { what: { order: order.id } }, work)`.
+- **Give every snag a why.** A retry or a fallback without a `why` is just another line.
 
-Set `STORYTELLER_NARRATION=live` to watch beats stream as they happen, or `STORYTELLER_FORMAT=ndjson` for one JSON object per line.
+Set `STORYTELLER_LIVE=1` to watch moments as they happen, or `STORYTELLER_FORMAT=json` for one JSON object per story. To read saved stories: `npx @lovelaces-io/storyreader recap stories.jsonl --json`, then `gist <ref> --json`.
 
 </details>
 
-## Two Axes, Not One
+Agents can also read [`llms.txt`](https://storyteller.lovelaces.io/llms.txt) and the guide that ships inside the package.
 
-**Story vs report** is *what the output looks like*. **Collected vs live** is *when it comes out*. They combine freely:
+## Read them back
 
-|  | Collected | Live |
-|---|---|---|
-| **Story** (JSON) | one record at the end | beats stream as JSON, record still lands |
-| **Report** (text) | one grouped block at the end | one compact line per beat |
+Stories saved as JSON lines can be read by `@lovelaces-io/storyreader`, by a person or an agent:
 
-`JSON.stringify(event)` gives you the story record — a complete DB row, no assembly. `formatStory(event)` gives you the report.
-
-## Levels
-
-```ts
-story.finish("Payment completed");                              // all good
-story.finish("Payment slow but succeeded", { level: "warn" });  // heads up
-story.finish("Payment failed", { level: "oops", error });       // something broke
+```bash
+npx @lovelaces-io/storyreader recap stories.jsonl
+npx @lovelaces-io/storyreader gist stories.jsonl b86164
 ```
 
-Levels work on individual beats too: `story.report("Retrying", { level: "warn" })`.
+An agent can ask for `--json` and read the answer instead of the raw log.
 
-`level` accepts `"info"`, `"warn"`, `"oops"`, `"error"`, or the stored labels.
+## Coming from an older version?
 
-## Context on Every Beat
+0.x still works, and npm won't move you to 1.0 on its own. To upgrade, give your agent this:
 
-```ts
-story.report("Write failed", {
-  who: { id: "user:99" },
-  what: { field: "quantity" },
-  where: "primary-db",
-  error: new Error("db timeout"),
-});
+```
+Upgrade Storyteller in this project to 1.0. Run npx @lovelaces-io/storyteller@1 upgrade --json, change each call it lists, then run the tests. What changed and why: https://github.com/lovelaces-io/storyteller/blob/main/UPGRADING.md
 ```
 
-## Audiences — Who Hears Your Stories
+Or read [UPGRADING.md](UPGRADING.md) and run `npx @lovelaces-io/storyteller@1 upgrade` yourself. It lists every old call and changes nothing.
 
-Stories are delivered to **audiences**. Console is included by default.
+## More
 
-```ts
-import { dbAudience, ndjsonAudience } from "@lovelaces-io/storyteller";
-
-// Store warn and oops records in your database
-story.audience.add(
-  dbAudience(async (event) => await db.insert("logs", event))
-);
-
-// One JSON object per line, for a program to read
-story.audience.add(ndjsonAudience({ stream: process.stderr }));
-
-// Target specific audiences
-story.finish("Critical failure", { level: "oops", error }).to("console", "db");
-```
-
-An audience declares which emission kinds it wants. `hears` defaults to `["story"]`, so audiences written before live narration keep working unchanged.
-
-```ts
-story.audience.add({
-  name: "metrics",
-  hears: ["note"],
-  hear: (emission) => send(emission),
-});
-```
-
-Audiences are small. Only the failures, straight to a Discord channel — fifteen lines, no dependency:
-
-```ts
-story.audience.add({
-  name: "discord",
-  accepts: (event) => event.level === "Error",
-  hear: async (event) => {
-    await fetch(process.env.DISCORD_WEBHOOK_URL!, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        content: "```\n" + event.summarize({ colors: false, detail: "brief" }).text + "\n```",
-      }),
-    });
-  },
-});
-```
-
-When an audience throws, the failure is reported rather than swallowed, and never reaches your code. When one is too slow, emissions past `maxInFlight` are dropped and counted in `droppedEmissions` on the closing record — visible loss beats silent loss.
-
-## Keep Them, Ask Them
-
-A story is the unit of retrieval: complete, ordered, small enough for a context window. Keep them in a store and the question *why did last night's sync fail?* has somewhere to look.
-
-```ts
-import { stories, storeAudience } from "@lovelaces-io/storyteller";
-import { fileStore } from "@lovelaces-io/storyteller/store/file";
-
-const kept = fileStore("./stories.jsonl");   // or memoryStore() anywhere
-story.audience.add(storeAudience(kept));
-
-await stories(kept).failing().since("1h");
-await stories(kept).about("checkout").from("payment-service").level("oops").since("24h");
-await stories(kept).slowerThan("5s").since("7d").oldest().limit(10);
-```
-
-Ask in words; every store answers the same question. Then let an agent ask: **the Librarian** is a read-only MCP server over any store.
-
-```jsonc
-// .mcp.json
-{ "mcpServers": { "storyteller": { "command": "npx", "args": ["-y", "@lovelaces-io/storyteller-mcp", "./stories.jsonl"] } } }
-```
-
-Redaction runs at capture and again at the storage boundary — secret-named keys and recognisable secret formats inside any string — so what is kept is what is safe to keep. Defense in depth, not a guarantee; [SECURITY.md](./SECURITY.md) says exactly what it does not promise.
-
-
-## Configuration
-
-Every option can also come from the environment, so you can change behavior without touching code:
-
-| Variable | Values | Effect |
-|---|---|---|
-| `STORYTELLER_NARRATION` | `collected` \| `live` | Whether beats stream |
-| `STORYTELLER_FORMAT` | `text` \| `ndjson` | Which default audience is registered |
-| `STORYTELLER_LEVEL` | `info` \| `warn` \| `oops` | Minimum level delivered |
-| `STORYTELLER_COLOR` | `0` \| `1` | Force colors off or on |
-
-## Quick Reference
-
-| Method | Returns | Description |
-|--------|---------|-------------|
-| `report(input, context?)` | `this` | Report a beat — any value, optional who/what/where/error/level |
-| `finish(title, options?)` | `{ to }` | Emit the collected story |
-| `narrate(mode)` | `this` | Switch narration at runtime |
-| `chapter(options?)` | `Storyteller` | A child storyteller, linked by `parentStoryId` |
-| `reset()` | `this` | Clear beats without emitting |
-| `summarize(options?)` | `FormattedReport` | Preview current beats as a formatted report |
-| `currentStoryId` | `string` | The id beats are being tagged with |
-| `audience.add(member)` | `this` | Register an audience |
-| `audience.remove(name)` | `this` | Unregister an audience |
-| `audience.has(name)` | `boolean` | Check if an audience is listening |
-| `audience.names()` | `string[]` | List who's listening |
-
-### Deprecated — removed at 1.0
-
-| Old | New |
-|---|---|
-| `note(text, context?)` | `report(input, context?)` |
-| `tell(title)` | `finish(title)` |
-| `warn(title)` | `finish(title, { level: "warn" })` |
-| `oops(title, error?)` | `finish(title, { level: "oops", error })` |
-
-The aliases behave identically and stay silent unless you set `STORYTELLER_DEPRECATION_WARNINGS=1`. `tell` will not be reintroduced with a new meaning.
-
-## Shared Instance
-
-```ts
-import { useStoryteller } from "@lovelaces-io/storyteller";
-
-const story = useStoryteller({ origin: { who: "worker" } });
-```
-
-## Docs
-
-- [API Reference](docs/API.md) — full signatures and examples
-- [How It Works](docs/HOW-IT-WORKS.md) — narrative guide
-- [Changelog](CHANGELOG.md)
-- [For AI Agents](packages/core/AGENTS.md) — the guide that ships in the package, for AI coding assistants
-- [The Library](https://storyteller.lovelaces.io/docs/library) — keep stories, ask in words, let an agent read them back
-- [The Librarian](packages/mcp/README.md) — `@lovelaces-io/storyteller-mcp`, the read-only MCP server
+[Docs](https://storyteller.lovelaces.io/docs) · [API](docs/API.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 ## License
 
-MIT
+MIT, by [Lovelaces.io](https://lovelaces.io).

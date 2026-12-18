@@ -1,14 +1,8 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// The view (0.6) renders 0.x records and isn't part of 1.0. Its tests drive the
+// 0.4 release it was written for; storyreader replaces it for 1.0 stories.
 export default defineConfig({
-  resolve: {
-    alias: {
-      // Tests drive the real library to produce fixtures, straight from source so
-      // the view is tested against what core emits today, not a stale build.
-      "@lovelaces-io/storyteller": fileURLToPath(new URL("../core/src/index.ts", import.meta.url)),
-    },
-  },
   test: {
     environment: "jsdom",
   },

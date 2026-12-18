@@ -7,6 +7,7 @@
  * live next door; nothing from them may leak into core.
  */
 import { copyFileSync, readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 
 /**
@@ -14,6 +15,10 @@ import { execFileSync } from "node:child_process";
  * dependency fields it may not have, and what its tarball may contain.
  * The DOM view is as strict as core — it renders text nodes, nothing else.
  */
+/** Gzipped size limits for each library's ESM entry, a little above today's size */
+const SIZE_LIMIT_CORE = 10 * 1024;
+const SIZE_LIMIT_READER = 10 * 1024;
+
 const PACKAGES = [
   {
     name: "@lovelaces-io/storyteller",
@@ -21,7 +26,9 @@ const PACKAGES = [
     allowedDependencies: [],
     copies: ["README.md", "LICENSE"],
     allowed: /^(dist\/|snippets\/agents-section\.md$|llms\.txt$|AGENTS\.md$|README\.md$|LICENSE$|package\.json$)/,
-    required: ["README.md", "LICENSE", "package.json", "dist/cli.cjs", "dist/store/file.js", "dist/store/file.cjs", "dist/store/file.d.ts", "llms.txt", "AGENTS.md"],
+    required: ["README.md", "LICENSE", "package.json", "dist/index.js", "dist/index.cjs", "dist/index.d.ts", "dist/index.d.cts", "dist/cli.cjs", "llms.txt", "AGENTS.md"],
+    // The size the site and README quote. Raise it on purpose, never by accident.
+    sizeLimit: { file: "dist/index.js", gzipBytes: SIZE_LIMIT_CORE },
   },
   {
     name: "@lovelaces-io/storyteller-view",
@@ -30,6 +37,16 @@ const PACKAGES = [
     copies: ["LICENSE"],
     allowed: /^(dist\/|README\.md$|LICENSE$|package\.json$)/,
     required: ["README.md", "LICENSE", "package.json", "dist/index.js", "dist/index.cjs", "dist/index.d.ts", "dist/story-view.css"],
+  },
+  {
+    // Storyreader reads stories as plain JSON and needs nothing, not even storyteller
+    name: "@lovelaces-io/storyreader",
+    dir: "packages/reader",
+    allowedDependencies: [],
+    copies: ["LICENSE"],
+    allowed: /^(dist\/|README\.md$|LICENSE$|package\.json$)/,
+    required: ["README.md", "LICENSE", "package.json", "dist/index.js", "dist/index.cjs", "dist/index.d.ts", "dist/index.d.cts", "dist/cli.cjs"],
+    sizeLimit: { file: "dist/index.js", gzipBytes: SIZE_LIMIT_READER },
   },
   {
     // The Librarian needs the MCP SDK and zod for its schemas, and nothing else.
@@ -74,7 +91,19 @@ for (const pkg of PACKAGES) {
   for (const file of files) {
     if (!pkg.allowed.test(file)) failures.push(`${pkg.name} tarball contains an unexpected file: ${file}`);
   }
-  summary.push(`${pkg.name} ${files.length} files`);
+  // Source maps double the download and point at files the tarball doesn't have
+  for (const file of files) {
+    if (file.endsWith(".map")) failures.push(`${pkg.name} tarball ships a source map: ${file}`);
+  }
+  let size = "";
+  if (pkg.sizeLimit) {
+    const gzipBytes = gzipSync(readFileSync(`${pkg.dir}/${pkg.sizeLimit.file}`)).length;
+    size = `, ${(gzipBytes / 1024).toFixed(1)} KB gzipped`;
+    if (gzipBytes > pkg.sizeLimit.gzipBytes) {
+      failures.push(`${pkg.name} ${pkg.sizeLimit.file} is ${gzipBytes} bytes gzipped, over its limit of ${pkg.sizeLimit.gzipBytes}`);
+    }
+  }
+  summary.push(`${pkg.name} ${files.length} files${size}`);
 }
 
 if (failures.length) {

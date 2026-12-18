@@ -10,11 +10,7 @@
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
-    "types": ["node"],
-    "paths": {
-      "@lovelaces-io/storyteller": ["../core/src/index.ts"],
-      "@lovelaces-io/storyteller/store/file": ["../core/src/store/file.ts"]
-    }
+    "types": ["node"]
   },
   "include": ["src", "test"]
 }

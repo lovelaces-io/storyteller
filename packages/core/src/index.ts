@@ -1,11 +1,3 @@
-export * from "./storyteller";
-export * from "./normalize";
-export * from "./formatting";
-export * from "./useStoryteller";
-export * from "./audiences/consoleAudience";
-export * from "./audiences/dbAudience";
-export * from "./audiences/ndjsonAudience";
-export * from "./store/index";
-export * from "./environment";
-export * from "./report/writeStoryReport";
-export { ANSI, getLevelColor, formatOrigin, summarizeContext } from "./utils";
+// storyteller(): one story per piece of work, logged once as one object
+export * from "./story/index";
+export { normalizeValue, normalizeError, REDACTED, DEFAULT_REDACT_KEYS, type JsonValue, type StoryError, type NormalizeOptions } from "./normalize";

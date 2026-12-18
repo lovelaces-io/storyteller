@@ -1,7 +1,7 @@
 {
   "name": "@lovelaces-io/storyteller",
-  "version": "0.4.0",
-  "description": "Zero-dependency TypeScript logging for humans and AI agents. Report work as it happens, get one clean structured record when it's done.",
+  "version": "1.0.0",
+  "description": "Logging for TypeScript and JavaScript: one entry per request, job or agent run, with everything that happened in it. Zero dependencies.",
   "license": "MIT",
   "private": false,
   "type": "module",
@@ -27,34 +27,29 @@
     "logger",
     "structured-logging",
     "storyteller",
-    "events",
     "observability",
     "typescript",
     "story-logging",
-    "structured-events",
     "zero-dependencies",
-    "audit-log",
     "context-logging",
     "ai-agents",
     "agents",
     "llm",
     "live-logging",
     "log-streaming",
-    "ndjson",
-    "mcp",
     "agent-observability",
     "cli"
   ],
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    },
-    "./store/file": {
-      "types": "./dist/store/file.d.ts",
-      "import": "./dist/store/file.js",
-      "require": "./dist/store/file.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./package.json": "./package.json"
   },
@@ -69,7 +64,6 @@
     "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:console": "npm run build && node ./scripts/consoleTest.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepack": "npm run build && cp ../../README.md ../../LICENSE ."
   },
@@ -81,12 +75,5 @@
   },
   "bin": {
     "storyteller": "dist/cli.cjs"
-  },
-  "typesVersions": {
-    "*": {
-      "store/file": [
-        "./dist/store/file.d.ts"
-      ]
-    }
   }
 }

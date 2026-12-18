@@ -3,8 +3,8 @@ import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The root import must run in a browser. Anything that needs Node ships from
- * its own entry point (store/file, the CLI). This walks every import reachable
+ * The root import must run in a browser. Anything that needs Node, such as the
+ * CLI, ships from its own entry point. This walks every import reachable
  * from src/index.ts and fails on a Node builtin.
  */
 const NODE_BUILTINS = new Set(["fs", "path", "os", "child_process", "crypto", "stream", "util", "url", "http", "https", "net", "worker_threads", "zlib", "readline", "events", "buffer"]);
@@ -42,16 +42,10 @@ describe("the root entry point", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("does not reach the file store or the CLI", () => {
+  it("does not reach the CLI or the upgrade scanner, which read files", () => {
     const names = [...files].map((file) => file.slice(resolve(__dirname, "../src").length + 1));
-    expect(names).not.toContain("store/fileStore.ts");
-    expect(names).not.toContain("store/file.ts");
     expect(names).not.toContain("cli.ts");
-    expect(names).toContain("store/memoryStore.ts");
-  });
-
-  it("while the file entry point does, on purpose", () => {
-    const { external: fileExternal } = reachable(resolve(__dirname, "../src/store/file.ts"));
-    expect([...fileExternal].some((specifier) => specifier.startsWith("node:"))).toBe(true);
+    expect(names).not.toContain("upgrade.ts");
+    expect(names).toContain("story/teller.ts");
   });
 });

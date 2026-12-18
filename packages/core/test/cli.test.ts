@@ -6,10 +6,11 @@ import { detectPackageManager, initializeProject, readSnippet } from "../src/cli
 
 let projectRoot: string;
 
-/** A throwaway project directory with a minimal package.json */
-function createProject(manifest: Record<string, unknown> = { name: "demo-app" }) {
+/** A throwaway TypeScript project with a minimal package.json, or a JavaScript one without a tsconfig */
+function createProject(manifest: Record<string, unknown> = { name: "demo-app" }, language: "typescript" | "javascript" = "typescript") {
   const root = mkdtempSync(join(tmpdir(), "storyteller-init-"));
   writeFileSync(join(root, "package.json"), JSON.stringify(manifest, null, 2));
+  if (language === "typescript") writeFileSync(join(root, "tsconfig.json"), "{}");
   return root;
 }
 
@@ -35,15 +36,65 @@ describe("storyteller init", () => {
     expect(result.changed.length).toBeGreaterThan(0);
   });
 
-  it("writes a starter that names the project as its origin", () => {
+  it("writes a starter that exports a teller named for the project", () => {
     const starter = readFileSync(join(projectRoot, "package.json"), "utf8");
     expect(starter).toContain("demo-app");
 
     init(projectRoot);
 
     const written = readFileSync(join(projectRoot, "storyteller.ts"), "utf8");
-    expect(written).toContain('who: "demo-app"');
-    expect(written).toContain("@lovelaces-io/storyteller");
+    expect(written).toContain('export const teller = storyteller({ who: "demo-app" });');
+    expect(written).toContain('import { storyteller } from "@lovelaces-io/storyteller";');
+    expect(written).not.toContain("Storyteller(");
+  });
+
+  it("writes JavaScript into a JavaScript project, as a module when the project is one", () => {
+    const modular = createProject({ name: "demo-app", type: "module" }, "javascript");
+    try {
+      initializeProject(modular, { install: false });
+      expect(existsSync(join(modular, "storyteller.ts"))).toBe(false);
+      const written = readFileSync(join(modular, "storyteller.js"), "utf8");
+      expect(written).toContain('import { storyteller } from "@lovelaces-io/storyteller";');
+      expect(written).toContain("export const teller");
+    } finally {
+      rmSync(modular, { recursive: true, force: true });
+    }
+  });
+
+  it("writes CommonJS into a JavaScript project that isn't a module", () => {
+    const common = createProject({ name: "demo-app" }, "javascript");
+    try {
+      initializeProject(common, { install: false });
+      const written = readFileSync(join(common, "storyteller.js"), "utf8");
+      expect(written).toContain('const { storyteller } = require("@lovelaces-io/storyteller");');
+      expect(written).toContain("module.exports = { teller };");
+    } finally {
+      rmSync(common, { recursive: true, force: true });
+    }
+  });
+
+  it("treats a project with typescript installed as TypeScript, even without a tsconfig", () => {
+    const typed = createProject({ name: "demo-app", devDependencies: { typescript: "^5.6.0" } }, "javascript");
+    try {
+      initializeProject(typed, { install: false });
+      expect(existsSync(join(typed, "storyteller.ts"))).toBe(true);
+    } finally {
+      rmSync(typed, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves a starter alone whichever language it was written in", () => {
+    writeFileSync(join(projectRoot, "storyteller.js"), "// mine\n");
+    const result = init(projectRoot);
+    expect(existsSync(join(projectRoot, "storyteller.ts"))).toBe(false);
+    expect(result.skipped.some((entry) => entry.includes("storyteller.js"))).toBe(true);
+  });
+
+  it("ends with a command that tells a first story, named for the project", () => {
+    const result = init(projectRoot);
+    expect(result.tryIt).toContain("node -e");
+    expect(result.tryIt).toContain('who: "demo-app"');
+    expect(result.tryIt).toContain(".story(");
   });
 
   it("strips the scope from a scoped package name", () => {
@@ -182,13 +233,14 @@ describe("the guidance snippet", () => {
     expect(readSnippet().length).toBeGreaterThan(0);
   });
 
-  it("teaches the current API, not the deprecated one", () => {
+  it("teaches the 1.0 API and nothing from 0.x", () => {
     const snippet = readSnippet();
 
-    expect(snippet).toContain("report(");
-    expect(snippet).toContain("finish(");
-    expect(snippet).not.toContain(".tell(");
-    expect(snippet).not.toContain(".oops(");
+    expect(snippet).toContain("teller.story(");
+    expect(snippet).toContain('story("');
+    for (const old of [".report(", ".finish(", ".tell(", ".oops(", ".warn(", ".note(", "useStoryteller", "new Storyteller"]) {
+      expect(snippet).not.toContain(old);
+    }
   });
 
   it("stays inside the line budget", () => {

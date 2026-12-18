@@ -2,6 +2,33 @@
 
 All notable changes to Storyteller will be documented in this file.
 
+## 1.0.0 — 2026-12-18
+
+One story per piece of work, logged once as one object. The API is new and smaller; [UPGRADING.md](UPGRADING.md) maps every 0.x call, and `npx @lovelaces-io/storyteller@1 upgrade` finds them in a project. Projects on 0.x keep working: npm never moves them to 1.0 on its own.
+
+### Added
+
+- **`storyteller(settings)`.** One teller for the app, holding settings only: `who`, `where`, `live`, `format`, `colors`, `redact`, `audiences`, `maxInFlight`, `onAudienceError`. Code always wins over `STORYTELLER_*` env vars.
+- **`teller.story(description, details?, work)`.** Ends the story when the work returns, fails it when the work throws (then rethrows), and resolves once every audience has it. `teller.begin()` for work that spans callbacks; `teller.flush()` before a short process exits.
+- **Moments, snags and chapters.** `story(description, { who, what, where, why })` adds a moment; a moment with a `why` is a snag. `story.chapter()` runs a step with its own status and time inside the same record.
+- **The record.** `{ description, who, what, where, when, why, status, took, moments }`, fields in that order, absent ones left out. `status` is `ok`, `snag` or `failed`.
+- **Every value stored as JSON.** Errors keep their message, stack and cause; Maps, Sets, BigInts, boxed values and class instances come through as data, never `[object Object]`. Secrets are redacted by key name and by value.
+- **`row(story)` and `momentRows(story)`.** A standard shape for a stories table and a moments table, with the same `ref` storyreader shows.
+- **`retell(story)`**, the story card as text, with the story's `what` in its title: `Checkout {order=a41}`.
+- **`npx @lovelaces-io/storyteller upgrade [--json]`.** Lists every 0.x call as `file:line` with its replacement. Reads files, changes nothing.
+- **`@lovelaces-io/storyreader` 1.0**, a new package: `recap`, `skim`, `gist` and `read` as text, HTML or JSON, a `shelf()` to filter stories, and a CLI. JSON is indented in a terminal and one line when piped. Older records are counted apart and listed by `storyreader legacy`.
+
+### Removed
+
+- The 0.x API: `new Storyteller()`, `useStoryteller()`, `report()`, `finish()`, `note()`, `tell()`, `warn()`, `oops()`, the audience classes, stores and `writeStoryReport()`. See UPGRADING.md for each replacement.
+- The `@lovelaces-io/storyteller/store/file` entry point. Save stories with an audience instead.
+- Source maps from the package.
+
+### Changed
+
+- About 9 KB gzipped, down from 20 KB.
+- Types for `require()` users (`index.d.cts`).
+
 ## 0.4.0 — 2026-09-05
 
 Stories become answerable: a store contract, redaction by value, a query vocabulary, and the Librarian. See [#41](https://github.com/lovelaces-io/storyteller/issues/41).
