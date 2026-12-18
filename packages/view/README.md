@@ -1,5 +1,7 @@
 # @lovelaces-io/storyteller-view
 
+> Works with Storyteller 0.x and isn't part of 1.0. For 1.0 stories, use [storyreader](../reader).
+
 Render [Storyteller](https://storyteller.lovelaces.io) stories, notes, and reports for humans. A story becomes a timeline of its notes, levels become badges, errors show their cause chain, nested values fold into a tree, and every marker the normalizer leaves (`@type`, `@truncated`, circular references, redaction) is shown as what it means instead of as a string.
 
 A visual language for stories. At a glance: the **storyboard**, a run inspector where every story is a row and a failure looks like one. Click in: the story as numbered steps with arrows, green until it turns, every step unfolding to its logs, data and error. Plus a story view, a text renderer for consoles, a timeline map and a Mermaid export. Zero dependencies. Works on a `StoryEvent` straight from an audience, on a story read back from NDJSON or a database, and on a live `NoteEmission`.

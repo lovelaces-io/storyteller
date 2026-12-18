@@ -1,5 +1,7 @@
 # @lovelaces-io/storyteller-mcp
 
+> Works with Storyteller 0.x and isn't part of 1.0. For 1.0 stories, have the agent run `npx @lovelaces-io/storyreader recap stories.jsonl --json`; see [storyreader](../reader).
+
 The Librarian: an MCP server that lets an agent read the stories [Storyteller](https://storyteller.lovelaces.io) kept. Read-only.
 
 Storyteller writes one structured narrative per unit of work. The Library keeps them. Ask the Librarian.
