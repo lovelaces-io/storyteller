@@ -1,112 +1,76 @@
 # Storyteller
 
-> Lightweight TypeScript logging library that treats logs as stories: beats reported as they happen, emitted as a single structured record.
+> A small TypeScript logging library that logs each piece of work as one object, a story: moments added as the work runs, logged once when it ends.
 
 ## What it does
 
-Storyteller collects timestamped beats during an operation and emits them as one structured story record. Two narration modes: `collected` buffers the beats and emits one record at the end (the default), `live` emits each beat the moment it happens and still delivers the record. Records go to pluggable audiences — console prints colorized output, NDJSON writes one JSON object per line, a DB audience stores records. Zero production dependencies.
+Each request, job or agent run is a story. Every step adds a moment: `{ description, who, what, where, when, why }`, in that order, with absent fields left out. When the work ends, the story is logged once as one record with a `status` (`ok`, `snag` or `failed`), `took` in milliseconds, and its `moments`. Work running at the same time never mixes. No production dependencies; ESM and CJS.
 
 ## Quick start
 
 ```bash
-npx @lovelaces-io/storyteller init      # installs, writes a configured storyteller, teaches your agents
+npx @lovelaces-io/storyteller init      # installs, writes storyteller.ts with one teller, adds a guide to AGENTS.md
 # or
 npm install @lovelaces-io/storyteller
 ```
 
 ```typescript
-import { Storyteller } from "@lovelaces-io/storyteller";
+import { storyteller } from "@lovelaces-io/storyteller";
 
-const story = new Storyteller({
-  origin: { who: "my-service" },
-  narration: "live",
+export const teller = storyteller({ who: "my-service" });
+
+await teller.story("Startup", async (story) => {
+  story("Connected to database");
+  story("Loaded records", { what: { count: 42 } });
+  story("Cache cold, warming", { why: "no snapshot found" });
 });
-
-story.report("Connected to database");
-story.report("Loaded records", { what: { count: 42 } });
-story.finish("Startup complete");
 ```
 
 ## Key concepts
 
-- **Story** — a group of beats emitted as one record with a title, level, and `storyId`
-- **Beat** — a timestamped entry with optional context (who, what, where, error, level)
-- **Narration** — `collected` (buffer, emit once) or `live` (emit each beat as it happens)
-- **Emission** — what an audience hears: `kind: "note"` or `kind: "story"`
-- **Correlation** — every beat carries `storyId` and a gap-free `sequence`, so streamed beats reassemble into exactly the record collected narration would have produced
-- **Chapters** — nested stories linked by `parentStoryId`; a run reconstructs as a tree
-- **Audiences** — pluggable listeners; `hears` defaults to `["story"]`
-- **Reports** — human-readable formatted text output from story records
-- **Origin** — optional who/what/where metadata attached to every story from an instance
+- **Teller**: made once with `storyteller(settings)`. Holds settings only, so one shared teller is safe.
+- **Story**: one piece of work. `teller.story(description, work)` ends it when `work` returns and fails it when `work` throws (then rethrows). `teller.begin(description)` opens one to `end()` or `fail(why)` yourself.
+- **Moment**: one step. `story(description, details?)` or `story(details)`. A moment with a `why` is a snag.
+- **Chapter**: a story inside a story, in its parent's `moments`. `story.chapter(description, work)`.
+- **Audience**: a function, or `{ name, hear }`, that gets every finished story. Failures never reach the app.
+
+## Good stories
+
+- One story per piece of work (a request, a job, an agent run); one teller per app.
+- Keep the description the same every time; ids go in `who`, `what` or `where`: `teller.story("Checkout", { what: { order: order.id } }, work)`.
+- `who` is who's doing the work, `what` is what it's working on or what came back, `where` is where it ran or what it called. Ids, not people's details.
+- Give every snag a `why`. Use chapters for steps that repeat.
+- Read saved stories with `npx @lovelaces-io/storyreader recap <file> --json`, then `gist <file> <ref> --json`.
 
 ## API surface
 
-- `Storyteller` — core class
-  - `.report(input, context?)` — report a beat; accepts any value; returns `this`
-  - `.finish(title, options?)` — emit the collected story; returns a `.to()` handle
-  - `.narrate(mode)` — switch narration at runtime
-  - `.chapter(options?)` — a child storyteller for nested work, linked by `parentStoryId`
-  - `.reset()` — clear beats without emitting, start a new story id
-  - `.summarize(options?)` — preview current beats as a formatted report
-  - `.currentStoryId` — the id beats are currently tagged with
-  - `.audience` — registry to add/remove/query audience members
-    - `.audience.has(name)` / `.audience.names()`
-  - `.to(...names)` — target specific audiences (call synchronously after `finish()`)
-  - Deprecated, removed at 1.0: `.note()` (use `.report()`), `.tell()` / `.warn()` / `.oops()` (use `.finish()`)
-- `useStoryteller(options?)` — get or create a shared singleton instance
-- `normalizeValue(input, options?)` — turn any value into a JSON-safe structure
-- `normalizeError(error, options?)` — turn any thrown value into a serializable error
-- `auditRedaction(value, options?)` — what redaction would remove, with paths and reasons, changing nothing; `redactString(text)` / `redactJson(value)` apply it
-- `formatStory(event, options?)` — format a story record as human-readable text
-- `writeStoryReport(stories[], options?)` — format multiple records grouped by day
-- `consoleAudience(options?)` — compact line per beat, grouped block per story (default)
-- `ndjsonAudience(options?)` — one JSON object per line, for machine consumption
-- `dbAudience(insert)` — persists warn/oops stories via a provided insert function
-- `storeAudience(store, options?)` — keeps every story in a `StoryStore`
-- `memoryStore(options?)` — the reference store: bounded, in memory, browser-safe
-- `fileStore(path)` — JSON-lines file store, Node only, from `@lovelaces-io/storyteller/store/file`
-- `stories(store)` — the query vocabulary: `.about(text).from(origin).level(l).atLeast(l).failing().succeeding().slowerThan("5s").since("24h").until(d).under(parentStoryId).newest().oldest().limit(n).skip(n)`; terminals `all()` / `first()` / `count()`; an awaited builder is `all()`
-- `StoryStore` — `append` / `get(storyId)` / `query(criteria)` / `children(parentStoryId)` / `prune(before)`; criteria: `since`, `until`, `level`, `minimumLevel`, `about`, `from`, `parentStoryId`, `slowerThanMs`, `failed`, `limit`, `offset`, `order`
-- `storyteller init` — CLI that sets a project up in one command; safe to re-run
-- `ANSI` / `getLevelColor(level)` / `formatOrigin(origin?)` / `summarizeContext(note)` / `formatDuration(ms)`
+- `storyteller(settings?)` → `Teller`
+- `teller.story(description, work)`, `teller.story(description, details, work)` → what `work` returns
+- `teller.begin(description, details?)` → `OpenStory`
+- `teller.flush()` → resolves when every story is delivered
+- `story(description, details?)`, `story(details)`, `story.chapter(description, work?)`, `story.end()`, `story.fail(why)`
+- `retell(story, { colors? })` → the story as text
+- `isStory(value)`, `isChapter(moment)`
+- Types: `Teller`, `OpenStory`, `Story`, `Moment`, `MomentDetails`, `StoryStatus`, `Why`, `Audience`, `StorytellerSettings`
 
-## Configuration
+## Settings
 
-Constructor: `{ origin, narration, format, level, audiences, onAudienceError, maxInFlight }`
+All optional. A setting in code wins over an environment variable.
 
-Environment variables, applied when the matching option is unset:
-
-- `STORYTELLER_NARRATION` — `collected` | `live`
-- `STORYTELLER_FORMAT` — `text` | `ndjson`
-- `STORYTELLER_LEVEL` — `info` | `warn` | `oops`
-- `STORYTELLER_COLOR` — `0` | `1`
-- `STORYTELLER_DEPRECATION_WARNINGS` — `1`
-
-Unrecognized values fall back to the default rather than throwing.
+- `who`, `where`: on every story
+- `live` (`STORYTELLER_LIVE=1`): print each moment as it happens
+- `format` (`STORYTELLER_FORMAT`): `text` (default), `json` or `none`
+- `colors` (`STORYTELLER_COLOR`, `NO_COLOR`, `FORCE_COLOR`): default is color only at a terminal
+- `redact`: `false`, or a function run on every text value after the built-in rules
+- `audiences`, `onAudienceError(error, audienceName)`, `maxInFlight` (default 1000; extra stories are dropped and counted on the next story's `dropped`)
 
 ## Handling arbitrary input
 
-`report()` accepts any value. Errors keep their `cause` chain, dates become ISO strings, Maps and Sets are tagged, class instances get an `@type`, circular references become `[Circular → path]`, and secret-looking keys become `[redacted]`. Oversized values are replaced with an explicit `{ "@truncated": { kind, omitted } }` marker. The normalizer never throws.
+`what`, `where` and `why` take any value: errors with cause chains, Maps, Sets, class instances, circular references. It's copied safely when the moment is added, secret-looking keys and tokens are masked, and logging never throws. Don't `JSON.stringify` first.
 
-## Types
+## Upgrading from 0.x
 
-- `StoryLevel` — `"Information" | "Warning" | "Error"`
-- `LevelInput` — any accepted spelling: `"info"`, `"warn"`, `"oops"`, `"error"`, or a `StoryLevel`
-- `JsonValue` — a value that always survives `JSON.stringify`
-- `StoryNote` — a beat: timestamp, sequence, note, optional level and context
-- `StoryEventBase` — the record: timestamp, level, title, storyId, parentStoryId, origin, notes, durationMs, droppedEmissions, error
-- `ChapterOptions` — origin and setting overrides for a child storyteller
-- `AudienceRegistry` — shareable audience registry
-- `StoryEvent` — the record as an emission (`kind: "story"`, with `.summarize()`)
-- `NoteEmission` — a beat as an emission (`kind: "note"`, with storyId, sequence, level, origin)
-- `Emission` — `NoteEmission | StoryEvent`
-- `EmissionKind` — `"note" | "story"`
-- `Narration` — `"collected" | "live"`
-- `AudienceMember<Kind = "story">` — audience interface (name, hears?, accepts?, hear); callbacks receive `StoryEvent` by default, `NoteEmission` for `hears: ["note"]`, the union for both
-- `AudienceErrorHandler` — called when an audience throws
-- `NormalizeOptions` — depth, size and redaction limits
-- `FormattedReport` / `StoryReport` / `ReportNote` / `ReportOptions` / `PreviewOptions` / `StoryReportOptions`
-- Deprecated aliases, still exported: `StorySummaryOptions` (use `ReportOptions`), `StorySummary` (use `FormattedReport`), `StorySummaryNote` (use `ReportNote`), `StorySummaryData` (use `StoryReport`), `StoryPreviewOptions` (use `PreviewOptions`)
+`npx @lovelaces-io/storyteller@1 upgrade --json` lists every old call with its replacement and changes nothing. What changed: https://github.com/lovelaces-io/storyteller/blob/main/UPGRADING.md
 
 ## Links
 

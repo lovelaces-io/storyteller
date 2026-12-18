@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeError, normalizeValue, REDACTED } from "../src/normalize";
-import { auditRedaction, keyLooksSecret, redactJson, redactString } from "../src/redaction";
-import { memoryStore } from "../src/store/memoryStore";
-import { toStoredStory, type StoredStory } from "../src/store/storyStore";
+import { auditRedaction, keyLooksSecret, redactString } from "../src/redaction";
 
 /* Secrets by value: none of these sit under a key that gives them away.
    Assembled at run time from pieces, so no complete token exists in this
@@ -155,39 +153,6 @@ describe("normalizeValue with value redaction", () => {
     const strings = 20 * 200 * 6;
     const perString = ((withRedaction - without) * 1000) / strings;
     expect(perString, `redaction adds ${perString.toFixed(2)}µs per string (with ${withRedaction.toFixed(1)}ms, without ${without.toFixed(1)}ms)`).toBeLessThan(3);
-  });
-});
-
-describe("the storage boundary", () => {
-  const smuggled: StoredStory = {
-    timestamp: "2026-09-04T12:00:00.000Z",
-    level: "Error",
-    title: `Deploy with ${SECRETS.awsAccessKey}`,
-    storyId: "s1",
-    origin: { who: "ci", where: { cookie: "session=abcdef" } },
-    notes: [{ timestamp: "2026-09-04T12:00:00.000Z", note: `token ${SECRETS.slack} used`, what: { STRIPE_SECRET_KEY: piece("sk_test", "_x"), count: 2 } }],
-    error: { message: `Bearer ${piece("eyJ", "hbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcdefghijklmnop")} rejected` },
-  };
-
-  it("redacts a story fed to a store by hand", async () => {
-    const store = memoryStore();
-    await store.append(smuggled);
-    const kept = (await store.get("s1"))!;
-    expect(kept.title).toBe(`Deploy with ${REDACTED}`);
-    expect(kept.origin!.where).toEqual({ cookie: REDACTED });
-    expect(kept.notes[0]!.note).toBe(`token ${REDACTED} used`);
-    expect(kept.notes[0]!.what).toEqual({ STRIPE_SECRET_KEY: REDACTED, count: 2 });
-    expect(kept.error!.message).toBe(`Bearer ${REDACTED} rejected`);
-    expect(smuggled.title).toContain("AKIA");
-  });
-
-  it("can be told to trust the record", () => {
-    expect(toStoredStory(smuggled, { redactValues: "off" }).title).toBe(smuggled.title);
-  });
-
-  it("changes nothing that is already clean", () => {
-    const clean = normalizeValue({ order: { id: LEGITIMATE.uuid, note: LEGITIMATE.sentence, items: [1, 2] } });
-    expect(redactJson(clean)).toEqual(clean);
   });
 });
 

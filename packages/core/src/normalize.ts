@@ -1,6 +1,15 @@
-import type { StoryError } from "./storyteller";
 
 /** A value that survives JSON.stringify with no loss and no throwing */
+/** An error as a record keeps it: what normalizeError() returns */
+export type StoryError = {
+  name?: string;
+  message?: string;
+  stack?: string;
+  cause?: JsonValue;
+  /** Members of an AggregateError */
+  errors?: StoryError[];
+};
+
 export type JsonValue =
   | string
   | number
@@ -165,7 +174,9 @@ function normalizeErrorInternal(
         };
       }
     }
-    return { message: redactText(safeStringify(rawError, options.maxStringLength), options) };
+    // Anything else thrown or passed as an error keeps its contents, never "[object Object]"
+    const contents = typeof rawError === "object" && rawError !== null ? describeKey(rawError, options) : safeStringify(rawError, options.maxStringLength);
+    return { message: redactText(contents, options) };
   }
 
   const normalized: StoryError = {
@@ -278,6 +289,10 @@ function normalizeWellKnown(
 
   if (value instanceof RegExp) return String(value);
   if (value instanceof URL) return value.href;
+  // new String("x"), new Number(1) and new Boolean(true) mean their plain values
+  if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+    return normalizeUnknown(value.valueOf(), options, depth, path, ancestors);
+  }
 
   if (value instanceof Map) {
     const entries: Record<string, JsonValue> = {};
@@ -288,7 +303,7 @@ function normalizeWellKnown(
         omitted += 1;
         continue;
       }
-      const keyLabel = safeStringify(entryKey, options.maxStringLength);
+      const keyLabel = describeKey(entryKey, options);
       entries[keyLabel] = redactOrNormalize(
         keyLabel,
         entryValue,
@@ -526,6 +541,19 @@ function truncateString(value: string, maxLength: number): string {
 function safeStringify(value: unknown, maxLength: number): string {
   try {
     return truncateString(String(value), maxLength);
+  } catch {
+    return "[unstringifiable]";
+  }
+}
+
+/**
+ * A readable label for a value used as text: a Map key, or something thrown
+ * that isn't an Error. Objects are labeled by their contents as compact JSON.
+ */
+function describeKey(value: unknown, options: ResolvedOptions): string {
+  if (typeof value !== "object" || value === null) return safeStringify(value, options.maxStringLength);
+  try {
+    return truncateString(JSON.stringify(normalizeUnknown(value, options, 0, "$", new Map())), options.maxStringLength);
   } catch {
     return "[unstringifiable]";
   }

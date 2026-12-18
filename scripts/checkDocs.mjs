@@ -13,7 +13,7 @@ const FILES = [
   "packages/core/AGENTS.md",
   "packages/core/llms.txt",
   "docs/API.md",
-  "docs/HOW-IT-WORKS.md",
+  "packages/reader/README.md",
 ];
 
 /**
@@ -34,11 +34,16 @@ function walk(directory) {
 const SITE_FILES = walk("site/src");
 const SITE_DEPRECATED = /(?:\.|>)(note|tell|warn|oops)(?:<\/span>)?\(/g;
 
+// The 0.x API, gone in 1.0. UPGRADING.md shows it on purpose and isn't scanned.
 const DEPRECATED = [
-  { pattern: /\.note\(/, replacement: "report()" },
-  { pattern: /\.tell\(/, replacement: "finish()" },
-  { pattern: /\.warn\(/, replacement: 'finish(title, { level: "warn" })' },
-  { pattern: /\.oops\(/, replacement: 'finish(title, { level: "oops", error })' },
+  { pattern: /\bnew Storyteller\(/, replacement: "storyteller({ who }), then teller.story()" },
+  { pattern: /\buseStoryteller\(/, replacement: "import teller from your storyteller.ts" },
+  { pattern: /\.report\(/, replacement: "story(description, details)" },
+  { pattern: /\.finish\(/, replacement: "story.end(), or let teller.story() end it" },
+  { pattern: /\.note\(/, replacement: "story(description, { what })" },
+  { pattern: /\.tell\(/, replacement: "story.end()" },
+  { pattern: /\.warn\(/, replacement: "story(description, { why })" },
+  { pattern: /\.oops\(/, replacement: "story.fail(why)" },
 ];
 
 /**
