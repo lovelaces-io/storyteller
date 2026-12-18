@@ -1,0 +1,239 @@
+    <section class="hero"><div class="wall" aria-hidden="true"><div class="screen"></div></div><div class="c grid">
+      <div>
+        <h1>One story for every <span class="typed" data-words="request.|background job.|agent run."></span></h1>
+        <p class="lead">Storyteller is a logging library for TypeScript and JavaScript. Instead of lines from every request mixed together, it writes one entry per request, with everything that happened in it.</p>
+        <div class="act"><div class="install"><span class="p">$</span><code>npx @lovelaces-io/storyteller init</code><button class="copy" type="button" data-copy="npx @lovelaces-io/storyteller init">copy</button></div>
+        <div class="links"><a class="btn" href="/docs">Get started</a><a href="https://github.com/lovelaces-io/storyteller">GitHub</a></div></div>
+      </div>
+      <figure class="win demo" aria-label="Three checkouts in one log fold into one story">
+        <div class="tab"><b>server.log</b><span class="state">3 checkouts at once</span></div>
+        <div class="term"><div class="lines">
+          <div class="ln a41"><span class="t">14:30:00</span>  [a41] checkout started</div>
+          <div class="ln"><span class="t">14:30:00</span>  [b07] checkout started</div>
+          <div class="ln a41"><span class="t">14:30:00</span>  [a41] cart valid, 3 items</div>
+          <div class="ln"><span class="t">14:30:00</span>  [c19] checkout started</div>
+          <div class="ln"><span class="t">14:30:00</span>  GET /health 200</div>
+          <div class="ln a41"><span class="t">14:30:01</span>  [a41] charging card</div>
+          <div class="ln"><span class="t">14:30:01</span>  [b07] charged</div>
+          <div class="ln a41 err"><span class="t">14:30:03</span>  [a41] ERROR gateway timeout</div>
+          <div class="ln"><span class="t">14:30:03</span>  [c19] cart valid, 1 item</div>
+          <div class="ln a41"><span class="t">14:30:03</span>  [a41] retrying</div>
+          <div class="ln"><span class="t">14:30:04</span>  [c19] charged</div>
+          <div class="ln a41"><span class="t">14:30:04</span>  [a41] charged</div></div>
+          <div class="card">
+            <div class="h"><span class="lv-warn">snag</span><b>Checkout {order=a41}</b><span class="m">shop · 4.0s · 4 moments</span></div>
+            <ol>
+              <li><span class="t">14:30:00</span>  Cart checked  <span class="m">{items=3}</span></li>
+              <li><span class="t">14:30:01</span>  Charging card  <span class="m">@stripe</span></li>
+              <li><span class="t">14:30:03</span>  <span class="lv-warn">snag</span>  Gateway timeout, retrying  <span class="m">@stripe</span><br><span class="lv-warn">why: gateway timeout</span></li>
+              <li><span class="t">14:30:04</span>  Charged</li>
+            </ol>
+          </div>
+        </div>
+        <figcaption class="cap">Three checkouts in one log. Then one of them, as a story.</figcaption>
+      </figure>
+    </div></section>
+    <section class="sec" id="problem"><div class="c">
+      <div class="head"><h2>Your log mixes every request together.</h2>
+        <p class="lead">Three people check out at the same time. Each request writes its own lines, and they land in one log, mixed together. One of them failed. Which one, and why?</p></div>
+      <div class="two">
+        <div class="win"><div class="tab"><b>server.log</b><span>9 lines, 3 requests</span></div><pre><span class="f">14:30:00</span> [a41] started
+<span class="f">14:30:00</span> [b07] started
+<span class="f">14:30:00</span> [a41] charging
+<span class="f">14:30:00</span> [c19] started
+<span class="f">14:30:01</span> [b07] charging
+<span class="f">14:30:01</span> [b07] charged
+<span class="hit"><span class="f">14:30:03</span> [a41] failed {}</span><span class="f">14:30:03</span> [c19] charging
+<span class="f">14:30:04</span> [c19] charged</pre></div>
+        <div>
+          <ul class="flat bad">
+            <li>You search for <code class="i">a41</code> and rebuild its story from three lines.</li>
+            <li>Every line needs the request id, so you pass it everywhere by hand.</li>
+            <li>Log an error as JSON and you often get <code class="i">{}</code>. <code class="i">JSON.stringify</code> drops the message and the stack.</li>
+            <li>A program reading this log has to parse text, and guess.</li>
+          </ul>
+        </div>
+      </div>
+    </div></section>
+    <section class="sec" id="fix"><div class="c">
+      <div class="head"><h2>Log each piece of work once.</h2>
+        <p class="lead">Wrap a request or a job in <code class="i">teller.story()</code>. Inside it, note each step as it happens: a short sentence, plus the ids that matter. When the work ends, Storyteller logs it all as one entry. If it throws, the entry is marked failed and keeps the error.</p></div>
+      <div class="two">
+        <div class="win"><div class="tab"><b>checkout.ts</b></div><pre><span class="k">import</span> { storyteller } <span class="k">from</span>
+  <span class="s">"@lovelaces-io/storyteller"</span>;
+
+<span class="k">const</span> teller = storyteller({ who: <span class="s">"shop"</span> });
+
+<span class="k">const</span> checkout = (cart) =&gt;
+  teller.story(<span class="s">"Checkout"</span>,
+    { what: { order: cart.orderId } },
+    <span class="k">async</span> (story) =&gt; {
+      story(<span class="s">"Cart checked"</span>, { what: cart.items });
+      <span class="k">await</span> charge(cart);
+      story(<span class="s">"Charged"</span>);
+    });</pre></div>
+        <div class="win"><div class="tab"><b>terminal</b><span>3 requests, 3 stories</span></div><div class="cards">
+          <div class="card"><div class="h"><span class="lv-oops">failed</span><b>Checkout {order=a41}</b><span class="m">shop · 3.0s · 1 moment</span></div><ol><li><span class="t">14:30:00</span>  Cart checked  <span class="m">{items=3}</span></li><li><span class="t">        </span>  <span class="lv-oops">why: gateway timeout</span></li></ol></div>
+          <div class="card"><div class="h"><span class="lv-info">ok</span><b>Checkout {order=b07}</b><span class="m">shop · 1.0s</span></div><ol><li><span class="t">14:30:00</span>  Cart checked  <span class="m">{items=2}</span></li><li><span class="t">14:30:01</span>  Charged</li></ol></div>
+          <div class="card"><div class="h"><span class="lv-info">ok</span><b>Checkout {order=c19}</b><span class="m">shop · 4.0s</span></div><ol><li><span class="t">14:30:00</span>  Cart checked  <span class="m">{items=1}</span></li><li><span class="t">14:30:04</span>  Charged</li></ol></div>
+        </div></div>
+      </div>
+      <p class="small under">That's the terminal. A file, a database or an agent gets the same story as plain JSON.</p>
+    </div></section>
+    <section class="sec" id="simpler"><div class="c">
+      <div class="head"><h2>The same checkout, both ways.</h2></div>
+      <div class="two">
+        <div><p class="side-lab"><span class="x">×</span>console.log</p><div class="win"><pre><span class="k">async function</span> checkout(cart, id) {
+  console.log(<span class="s">`[${id}] started`</span>);
+  <span class="k">try</span> {
+    console.log(<span class="s">`[${id}] charging`</span>);
+    <span class="k">await</span> charge(cart);
+    console.log(<span class="s">`[${id}] charged`</span>);
+  } <span class="k">catch</span> (error) {
+    console.error(<span class="s">`[${id}] failed`</span>,
+      JSON.stringify(error));
+  }
+}</pre></div>
+          <p class="side-lab out-lab">When the charge fails, the log says</p>
+          <div class="win"><div class="tab"><b>server.log</b></div><pre><span class="f">14:30:00</span>  [a41] started
+<span class="f">14:30:00</span>  [a41] charging
+<span class="f">14:30:03</span>  [a41] failed <span class="e">{}</span></pre></div></div>
+        <div><p class="side-lab"><span class="v">✓</span>Storyteller</p><div class="win"><pre><span class="k">const</span> checkout = (cart, id) =&gt;
+  teller.story(<span class="s">"Checkout"</span>,
+    { what: { order: id } },
+    <span class="k">async</span> (story) =&gt; {
+      story(<span class="s">"Charging card"</span>);
+      <span class="f">// throws? the story fails, with it</span>
+      <span class="k">await</span> charge(cart);
+      story(<span class="s">"Charged"</span>);
+    });</pre></div>
+          <p class="side-lab out-lab">When the charge fails, the story says</p>
+          <div class="win"><div class="tab"><b>terminal</b></div><div class="cards"><div class="card"><div class="h"><span class="lv-oops">failed</span><b>Checkout {order=a41}</b><span class="m">shop · 3.0s · 1 moment</span></div><ol><li><span class="t">14:30:00</span>  Charging card</li><li><span class="t">        </span>  <span class="lv-oops">why: gateway timeout</span></li></ol></div></div></div>
+          <div class="win why-json"><div class="tab"><b>the same story, as JSON</b><span>its why</span></div><pre><span class="jk">"why"</span>: {
+  <span class="jk">"name"</span>: <span class="s">"Error"</span>,
+  <span class="jk">"message"</span>: <span class="s">"gateway timeout"</span>,
+  <span class="jk">"stack"</span>: <span class="s">"Error: gateway timeout\n …"</span>,
+  <span class="jk">"cause"</span>: { <span class="jk">"message"</span>: <span class="s">"socket hang up"</span>, … }
+}</pre></div></div>
+      </div>
+      <div class="nums">
+        <div><p class="q">To read one request</p><p class="a"><s>3 of 9 lines</s><br><b>1 story</b></p></div>
+        <div><p class="q">Request ids passed by hand</p><p class="a"><s>on every line</s><br><b>once, in what</b></p></div>
+        <div><p class="q">When you log an error as JSON</p><p class="a"><s>{}</s><br><b>message, stack, cause</b></p></div>
+      </div>
+      <p class="small under">No <code class="i">try</code> and no <code class="i">catch</code>: the story keeps the error, then your code still gets it, as before. <code class="i">init</code> writes the <code class="i">teller</code> line for you.</p>
+    </div></section>
+    <section class="sec" id="start"><div class="c">
+      <div class="head"><h2>Three ways to set it up.</h2></div>
+      <div class="ways">
+        <div class="way main"><p class="n">Yourself</p><h3>Run one command</h3><p>It installs the package, writes <code class="i">storyteller.ts</code> with your <code class="i">teller</code>, and adds a short guide to <code class="i">AGENTS.md</code> for your AI tools.</p><div class="install"><span class="p">$</span><code>npx @lovelaces-io/storyteller init</code><button class="copy" type="button" data-copy="npx @lovelaces-io/storyteller init">copy</button></div>
+          <div class="win"><div class="tab"><b>src/storyteller.ts</b><span>written by init</span></div><pre><span class="k">import</span> { storyteller } <span class="k">from</span> <span class="s">"@lovelaces-io/storyteller"</span>;
+
+<span class="k">export const</span> teller = storyteller({ who: <span class="s">"shop"</span> });</pre></div>
+          <div class="win"><div class="tab"><b>src/checkout.ts</b><span>then, where work begins</span></div><pre><span class="k">import</span> { teller } <span class="k">from</span> <span class="s">"./storyteller"</span>;
+
+teller.story(<span class="s">"Checkout"</span>, { what: { order: id } },
+  <span class="k">async</span> (story) =&gt; { … });</pre></div></div>
+        <div class="way"><p class="n">With your AI</p><h3>Paste this into your assistant</h3><p>It runs <code class="i">init</code>, then wires up your handlers the way the guide says.</p><pre class="clip" tabindex="0" aria-label="The prompt, scroll for the rest">Add Storyteller logging to this project. Run npx @lovelaces-io/storyteller init, then follow the guide it adds to AGENTS.md: one story for each request handler and background job, and let errors throw.</pre><button class="copy" type="button" data-copy="Add Storyteller logging to this project. Run npx @lovelaces-io/storyteller init, then follow the guide it adds to AGENTS.md: one story for each request handler and background job, and let errors throw.">copy prompt</button></div>
+        <div class="way"><p class="n">For agents</p><h3>Guidance where agents look</h3><p>The guide in <code class="i">AGENTS.md</code>, <code class="i">llms.txt</code> on this site, and the same guide inside the package. Stories come out as one JSON line each with <code class="i">STORYTELLER_FORMAT=json</code>.</p><pre><a href="/llms.txt">storyteller.lovelaces.io/llms.txt</a></pre><button class="copy" type="button" data-copy="https://storyteller.lovelaces.io/llms.txt">copy link</button></div>
+      </div>
+    </div></section>
+    <section class="sec" id="habits"><div class="c">
+      <div class="head"><h2>Six habits that make stories easy to read later.</h2></div>
+      <div class="habits-wrap"><ol class="habits">
+        <li><h3>One story per piece of work</h3><p>A request, a job, an agent's run. One teller for the whole app.</p></li>
+        <li><h3>Use the same name every time</h3><p>Call it <code class="i">Checkout</code>, not <code class="i">Checkout a41</code>, and put the order id in what. Then the same problem counts once, and you can still find any order.</p></li>
+        <li><h3>Use who, what and where</h3><p>Who is doing the work. What it's working on, or what came back. Where it ran, or what it called. Use ids, not people's details.</p></li>
+        <li><h3>Give every snag a why</h3><p>A retry, a fallback, a slow answer: say why. It's the first thing a reader looks for.</p></li>
+        <li><h3>Pass errors as they are</h3><p>Don't <code class="i">JSON.stringify</code> them, and don't <code class="i">catch</code> them just to log. The story keeps the error and its cause.</p></li>
+        <li><h3>Use chapters for steps that repeat</h3><p>Each account, file or page gets its own status and time, so the slow one stands out.</p></li>
+      </ol>
+      <div class="habit-demo">
+        <div><p class="side-lab"><span class="x">×</span>The id in the description</p><div class="win"><div class="tab"><b>storyreader recap</b><span>one hour</span></div><pre>story(<span class="s">`Checkout ${id}`</span>, …)
+
+<span class="f">What kept happening</span>
+1×  <span class="e">failed</span>  Checkout ebb  card declined
+1×  <span class="e">failed</span>  Checkout 22c  card declined
+1×  <span class="e">failed</span>  Checkout fe4  card declined
+<span class="f">…and 3 more lines like these</span></pre></div></div>
+        <div><p class="side-lab"><span class="v">✓</span>The id in what</p><div class="win"><div class="tab"><b>storyreader recap</b><span>the same hour</span></div><pre>story(<span class="s">"Checkout"</span>,
+  { what: { order: id } }, …)
+
+<span class="f">What kept happening</span>
+6×  <span class="e">failed</span>  Checkout  card declined</pre></div></div>
+      </div></div>
+      <p class="small under">Six declined cards are one problem, so they show up as one line. Search for ebb and you still find that order. The guide <code class="i">init</code> adds to <code class="i">AGENTS.md</code> teaches your agents the same habits.</p>
+    </div></section>
+    <section class="sec" id="more"><div class="c">
+      <div class="head"><h2>More when you need it.</h2></div>
+      <div class="more-grid">
+        <div class="step"><h3>Each moment prints as it happens</h3><p>Set <code class="i">STORYTELLER_LIVE=1</code> while you work. The whole story still prints when it ends.</p>
+          <div class="win"><div class="tab"><b>STORYTELLER_LIVE=1 npm run sync</b></div><pre><span class="f">05:36:50</span>  <span class="f">Sync invoices</span>  Fetched invoices  <span class="f">{count=42}  @stripe</span>
+<span class="f">05:36:52</span>  <span class="f">Sync invoices</span>  <span class="w">snag</span>  Rate limited, backing off
+          <span class="w">why: 429 from stripe</span>
+<span class="f">05:36:57</span>  <span class="f">Sync invoices</span>  Matched payments  <span class="f">{matched=42}</span>
+<span class="w">snag</span>  <b>Sync invoices</b>  <span class="f">billing · 8.1s · 3 moments</span>
+<span class="f">05:36:50</span>  Fetched invoices  <span class="f">{count=42}  @stripe</span>
+<span class="f">05:36:52</span>  <span class="w">snag</span>  Rate limited, backing off
+          <span class="w">why: 429 from stripe</span>
+<span class="f">05:36:57</span>  Matched payments  <span class="f">{matched=42}</span></pre></div></div>
+        <div class="step"><h3>Send each story anywhere</h3><p>Add a function and it gets every finished story. Save it to a file, a table or a queue, or page someone when one fails.</p>
+          <div class="win"><div class="tab"><b>storyteller.ts</b></div><pre><span class="k">const</span> teller = storyteller({
+  who: <span class="s">"billing"</span>,
+  audiences: [
+    (story) =&gt; appendFile(<span class="s">"stories.jsonl"</span>,
+      JSON.stringify(story) + <span class="s">"\n"</span>),
+    { name: <span class="s">"alerts"</span>, hear: (story) =&gt;
+      story.status === <span class="s">"failed"</span> &amp;&amp; page(story) },
+  ],
+});</pre></div></div>
+        <div class="step"><h3>An hour in a few lines</h3><p>Storyreader counts what kept going wrong, so six failures with the same cause show up as one line.</p>
+          <div class="win"><div class="tab"><b>terminal</b></div><pre><span class="g">$</span> npx @lovelaces-io/storyreader recap stories.jsonl
+2026-12-17 14:00 to 14:58 · 197 stories · 181 ok · <span class="w">9 snag</span> · <span class="e">7 failed</span>
+
+<span class="f">What kept happening</span>
+  8×  <span class="w">snag</span>    Checkout      gateway timeout  <span class="f">[a370ae]</span>
+  6×  <span class="e">failed</span>  Checkout      card declined  <span class="f">[6466e5]</span>
+  2×  <span class="w">snag</span>    Nightly sync  429 from bank-api  <span class="f">[1b5351]</span>
+  1×  <span class="e">failed</span>  Nightly sync  503 from bank-api  <span class="f">[c7f757]</span>
+<span class="f">…then the slowest, and the latest failures</span></pre></div></div>
+        <div class="step"><h3>Small answers, not raw logs</h3><p>Ask for JSON: indented in your terminal, and one line of about 500 bytes when an agent reads it.</p>
+          <div class="win"><div class="tab"><b>terminal</b></div><pre class="json" tabindex="0" aria-label="The JSON answer, scroll for the rest"><span class="g">$</span> npx @lovelaces-io/storyreader gist stories.jsonl c7f757 --json
+{
+  <span class="jk">"ref"</span>: <span class="s">"c7f757"</span>,
+  <span class="jk">"description"</span>: <span class="s">"Nightly sync"</span>,
+  <span class="jk">"who"</span>: <span class="s">"sync"</span>,
+  <span class="jk">"status"</span>: <span class="s">"failed"</span>,
+  <span class="jk">"took"</span>: <span class="jn">53032</span>,
+  <span class="jk">"when"</span>: <span class="s">"2026-12-17T14:31:43.643Z"</span>,
+  <span class="jk">"moments"</span>: <span class="jn">7</span>,
+  <span class="jk">"chapters"</span>: <span class="jn">3</span>,
+  <span class="jk">"turns"</span>: [
+    {
+      <span class="jk">"path"</span>: [<span class="s">"Reconcile account #2"</span>],
+      <span class="jk">"at"</span>: <span class="jn">34552</span>,
+      <span class="jk">"description"</span>: <span class="s">"Rate limited, backing off"</span>,
+      <span class="jk">"why"</span>: <span class="s">"429 from bank-api"</span>,
+      <span class="jk">"stopped"</span>: <span class="jn">false</span>,
+      <span class="jk">"before"</span>: <span class="s">"Fetched statements"</span>
+    },
+    {
+      <span class="jk">"path"</span>: [<span class="s">"Reconcile account #3"</span>],
+      <span class="jk">"at"</span>: <span class="jn">52829</span>,
+      <span class="jk">"description"</span>: <span class="s">"Stopped"</span>,
+      <span class="jk">"why"</span>: <span class="s">"503 from bank-api"</span>,
+      <span class="jk">"stopped"</span>: <span class="jn">true</span>,
+      <span class="jk">"before"</span>: <span class="s">"Fetched statements"</span>
+    }
+  ],
+  <span class="jk">"slowestChapter"</span>: { <span class="jk">"description"</span>: <span class="s">"Reconcile account #2"</span>, <span class="jk">"took"</span>: <span class="jn">30576</span> }
+}</pre></div></div>
+      </div>
+    </div></section>
+
+    <section class="end"><div class="wall" aria-hidden="true"><div class="screen"></div></div><div class="c">
+      <h2>You read the whole story.</h2>
+      <div class="end-card"></div>
+      <div class="install"><span class="p">$</span><code>npx @lovelaces-io/storyteller init</code><button class="copy" type="button" data-copy="npx @lovelaces-io/storyteller init">copy</button></div>
+      <div class="links"><a class="btn" href="/docs">Get started</a><a href="https://github.com/lovelaces-io/storyteller">GitHub</a><a href="https://github.com/lovelaces-io/storyteller/blob/main/CHANGELOG.md">Changelog</a></div>
+    </div></section>

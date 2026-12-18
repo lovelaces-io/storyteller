@@ -5,19 +5,16 @@
  * does not exist, the palette says so instead of breaking.
  */
 ---
-<button class="search-trigger" type="button" data-search-open aria-label="Search the docs">
-  <span class="search-trigger-prompt">&gt;</span><span class="search-trigger-label">search</span><kbd>⌘K</kbd>
-</button>
+<button class="search" type="button" data-search-open aria-label="Search the docs">Search<kbd>⌘K</kbd></button>
 
 <div class="search-overlay" data-search-overlay hidden>
   <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search">
     <div class="search-row">
-      <span class="search-prompt" aria-hidden="true">&gt;</span>
-      <input class="search-input" type="search" placeholder="search the docs…" autocomplete="off" spellcheck="false" data-search-input />
+      <input class="search-input" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" data-search-input />
       <kbd class="search-esc">esc</kbd>
     </div>
     <ol class="search-results" data-search-results></ol>
-    <p class="search-hint" data-search-hint>type to search · ↑↓ to move · ↵ to open</p>
+    <p class="search-hint" data-search-hint>Type to search. Arrow keys move, Enter opens.</p>
   </div>
 </div>
 
@@ -50,7 +47,7 @@
     document.body.style.overflow = "hidden";
     input.value = ""; items = []; render();
     requestAnimationFrame(() => input.focus());
-    loadEngine().then((e) => { if (!e) hint.textContent = "search is available on the published site"; });
+    loadEngine().then((e) => { if (!e) hint.textContent = "Search works on the built site."; });
   }
   function close() {
     overlay.hidden = true;

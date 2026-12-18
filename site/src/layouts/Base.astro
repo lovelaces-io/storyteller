@@ -1,6 +1,8 @@
 ---
 import Analytics from "@vercel/analytics/astro";
+import "@fontsource-variable/schibsted-grotesk";
 import Search from "../components/Search.astro";
+import "../styles/site.css";
 
 interface Props {
   title: string;
@@ -12,7 +14,7 @@ interface Props {
 
 const {
   title,
-  description = "Zero-dependency TypeScript logging for humans and AI agents. Report work as it happens, get one clean structured record when it's done.",
+  description = "Logging for TypeScript and JavaScript: one entry per request, job or agent run, with everything that happened in it. Zero dependencies.",
   path = "",
   schema = [],
 } = Astro.props;
@@ -20,6 +22,8 @@ const {
 const siteUrl = "https://storyteller.lovelaces.io";
 const canonicalUrl = `${siteUrl}${path}`;
 const ogImageUrl = `${siteUrl}/og-image.png`;
+const github = "https://github.com/lovelaces-io/storyteller";
+const isDocs = path.startsWith("/docs");
 
 // Structured data. Search engines and AI systems read this before they read the page.
 const graph = [
@@ -30,12 +34,12 @@ const graph = [
     alternateName: "@lovelaces-io/storyteller",
     description,
     url: siteUrl,
-    codeRepository: "https://github.com/lovelaces-io/storyteller",
+    codeRepository: github,
     programmingLanguage: "TypeScript",
     runtimePlatform: "Node.js",
     license: "https://opensource.org/licenses/MIT",
     isAccessibleForFree: true,
-    keywords: "logging, structured logging, TypeScript, zero dependencies, AI agents, NDJSON, observability",
+    keywords: "logging, structured logging, TypeScript, JavaScript, zero dependencies, AI agents, observability",
     author: { "@id": `${siteUrl}/#org` },
   },
   { "@type": "Organization", "@id": `${siteUrl}/#org`, name: "Lovelaces.io", url: "https://lovelaces.io", email: "contact@lovelaces.io", logo: `${siteUrl}/lovelaces-logo.svg` },
@@ -54,7 +58,6 @@ const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": grap
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
 
-    <!-- Open Graph (Facebook, LinkedIn, Slack, Discord) -->
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
@@ -63,114 +66,75 @@ const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": grap
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:site_name" content="Storyteller by Lovelaces.io" />
-
-    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
 
-    <!-- Theme color (CRT green) -->
-    <meta name="theme-color" content="#4ade80" />
+    <meta name="theme-color" content="#0b0c0d" />
     <meta name="color-scheme" content="dark" />
-
-    <!-- Keywords -->
-    <meta name="keywords" content="logging, TypeScript, structured logging, storyteller, developer tools, zero dependencies, npm package" />
     <meta name="author" content="Lovelaces.io" />
 
-    <!-- Type is self-hosted; preload the two faces used above the fold -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/inter-400.woff2" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/ibm-plex-mono-400.woff2" />
 
     <!-- Versioned: browsers cache favicons regardless of cache headers, so a new
          mark needs a new URL or the old icon lingers in the tab indefinitely -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48" />
-    <link rel="shortcut icon" href="/favicon.ico?v=2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
 
     <script type="application/ld+json" set:html={jsonLd} />
   </head>
   <body>
-    <div class="container">
-      <nav class="site-nav" aria-label="Site">
-        <a href="/" class="logo">
-          <img src="/storyteller-logo.svg" alt="" width="28" height="28" />
-          Storyteller
-        </a>
-        <div class="nav-links">
-          <Search />
-          <a href="/docs">Docs</a>
-          <a href="https://github.com/lovelaces-io/storyteller">GitHub</a>
-          <a href="https://www.npmjs.com/package/@lovelaces-io/storyteller">npm</a>
-        </div>
-      </nav>
-    </div>
+    <a class="skip" href="#main">Skip to content</a>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="st" viewBox="-2 -2 68 68"><path d="M18 4h28a14 14 0 0 1 14 14v24a14 14 0 0 1-14 14H31l-13 9v-9a14 14 0 0 1-14-14V18A14 14 0 0 1 18 4z" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/><path d="M19 19l12 10-12 10" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="35" y="35.5" width="12" height="5.5" rx="1.75" fill="currentColor"/></symbol>
+    </svg>
 
-    <slot />
+    <header class="hdr"><div class="c">
+      <a class="brand" href="/"><svg aria-hidden="true"><use href="#st" /></svg>Storyteller</a>
+      <nav class="nav" aria-label="Site">
+        <Search />
+        <a href="/docs" aria-current={isDocs ? "page" : undefined}>Docs</a>
+        <a class="hide-s" href={github}>GitHub</a>
+        <a class="hide-s" href="https://www.npmjs.com/package/@lovelaces-io/storyteller">npm</a>
+      </nav>
+    </div></header>
+
+    <main id="main"><slot /></main>
+
+    <footer class="ftr"><div class="c">
+      <div class="cols">
+        <div><a class="brand" href="/"><svg aria-hidden="true"><use href="#st" /></svg>Storyteller</a><p class="tag">One story for every request, job and agent run.</p></div>
+        <div><h2>Docs</h2><a href="/docs">Getting started</a><a href="/docs/ai">Using it with AI</a><a href="/docs/audiences">Audiences</a><a href="/docs/storyreader">Storyreader</a><a href="/docs/api">API</a></div>
+        <div><h2>Project</h2><a href={github}>GitHub</a><a href="https://www.npmjs.com/package/@lovelaces-io/storyteller">npm</a><a href={`${github}/blob/main/CHANGELOG.md`}>Changelog</a><a href={`${github}/issues`}>Issues</a></div>
+        <div><h2>For machines</h2><a href="/llms.txt">llms.txt</a><a href="/llms-full.txt">llms-full.txt</a><a href={`${github}/blob/main/packages/core/AGENTS.md`}>AGENTS.md</a></div>
+      </div>
+      <div class="base"><span>Storyteller by <a href="https://lovelaces.io">Lovelaces.io</a>. No dependencies, ESM and CommonJS.</span><a href={`${github}/blob/main/LICENSE`}>MIT license</a></div>
+    </div></footer>
 
     <Analytics />
 
-    <footer>
-      <div class="container">
-        <div class="footer-grid">
-          <div>
-            <p class="footer-heading">docs</p>
-            <a href="/docs">Getting started</a>
-            <a href="/docs/narration">Collected &amp; live</a>
-            <a href="/docs/audiences">Audiences</a>
-            <a href="/docs/agents">For agents</a>
-            <a href="/docs/api">API reference</a>
-          </div>
-          <div>
-            <p class="footer-heading">project</p>
-            <a href="https://github.com/lovelaces-io/storyteller">GitHub</a>
-            <a href="https://www.npmjs.com/package/@lovelaces-io/storyteller">npm</a>
-            <a href="https://github.com/lovelaces-io/storyteller/blob/main/CHANGELOG.md">Changelog</a>
-            <a href="https://github.com/lovelaces-io/storyteller/issues">Issues</a>
-            <a href="https://github.com/lovelaces-io/storyteller/blob/main/LICENSE">MIT license</a>
-          </div>
-          <div>
-            <p class="footer-heading">machines</p>
-            <a href="/llms.txt">llms.txt</a>
-            <a href="/llms-full.txt">llms-full.txt</a>
-            <a href="https://github.com/lovelaces-io/storyteller/blob/main/packages/core/AGENTS.md">AGENTS.md</a>
-            <a href="https://github.com/lovelaces-io/storyteller/blob/main/packages/core/snippets/agents-section.md">Agent snippet</a>
-          </div>
-          <div>
-            <p class="footer-heading">lovelaces</p>
-            <a href="https://lovelaces.io">lovelaces.io</a>
-            <a href="mailto:contact@lovelaces.io">contact@lovelaces.io</a>
-          </div>
-        </div>
-        <p>Zero dependencies. One record per story. Happy logging.</p>
-        <p class="footer-by"><a href="https://lovelaces.io"><img src="/lovelaces-logo.svg" alt="" width="18" height="18" /> by Lovelaces.io</a></p>
-      </div>
-    </footer>
-
     <script>
-      // Every copy button on the site. In the markup regardless; inert without JS.
-      for (const button of document.querySelectorAll<HTMLButtonElement>(".copy-btn")) {
+      // Every copy button on the site. The text stays on the page, so without JS or a clipboard it can still be selected.
+      for (const button of document.querySelectorAll<HTMLButtonElement>(".copy")) {
         const idle = button.textContent;
         button.addEventListener("click", async () => {
           try {
             await navigator.clipboard.writeText(button.dataset.copy ?? "");
             button.textContent = "copied";
-            button.classList.add("copied");
-            setTimeout(() => {
-              button.textContent = idle;
-              button.classList.remove("copied");
-            }, 1500);
+            button.classList.add("done");
           } catch {
-            // Clipboard can be unavailable; the text is still readable on the page
+            button.textContent = "select it";
           }
+          setTimeout(() => {
+            button.textContent = idle;
+            button.classList.remove("done");
+          }, 1600);
         });
       }
     </script>
   </body>
 </html>
-
-<style is:global>
-  @import '../styles/global.css';
-</style>

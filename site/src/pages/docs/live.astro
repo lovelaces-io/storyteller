@@ -1,0 +1,55 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "collected", label: "Collected" },
+  { id: "live", label: "Live" },
+  { id: "json", label: "JSON" },
+  { id: "color", label: "Color" },
+];
+
+const collected = `snag  Sync invoices  billing · 8.1s · 3 moments
+05:36:50  Fetched invoices  {count=42}  @stripe
+05:36:52  snag  Rate limited, backing off
+          why: 429 from stripe
+05:36:57  Matched payments  {matched=42}`;
+
+const live = `$ STORYTELLER_LIVE=1 npm run sync
+05:36:50  Sync invoices  Fetched invoices  {count=42}  @stripe
+05:36:52  Sync invoices  snag  Rate limited, backing off
+          why: 429 from stripe
+05:36:57  Sync invoices  Matched payments  {matched=42}
+snag  Sync invoices  billing · 8.1s · 3 moments
+05:36:50  Fetched invoices  {count=42}  @stripe
+05:36:52  snag  Rate limited, backing off
+          why: 429 from stripe
+05:36:57  Matched payments  {matched=42}`;
+
+const inCode = `export const teller = storyteller({
+  who: "billing",
+  live: process.env.NODE_ENV !== "production",
+});`;
+---
+
+<DocsLayout title="Collected and live" description="By default a story prints once, when it ends. Turn on live to see each moment as it happens." path="/docs/live" sections={sections}>
+  <h1>Collected and live</h1>
+  <p class="lede">By default a story prints once, when it ends. Live prints each moment as it happens too, for when you're watching the work run.</p>
+
+  <Heading id="collected">Collected</Heading>
+  <p>The default. Nothing prints while the work runs. When it ends, the whole story prints as one card, so a busy log stays one entry per piece of work.</p>
+  <Code title="terminal" code={collected} lang="text" />
+
+  <Heading id="live">Live</Heading>
+  <p>Set <code class="i">STORYTELLER_LIVE=1</code> while you work. Each moment prints as soon as you add it, with the story's name in front, and the whole story still prints when it ends. Audiences get the same story either way.</p>
+  <Code title="terminal" code={live} lang="sh" />
+  <p>To decide in code, set <code class="i">live</code>. A setting in code always wins over the env var.</p>
+  <Code title="storyteller.ts" code={inCode} />
+
+  <Heading id="json">JSON</Heading>
+  <p>For a program or an agent, <code class="i">STORYTELLER_FORMAT=json</code> prints each finished story as one line of JSON. <code class="i">format: "none"</code> prints nothing, for when an audience does all the delivery.</p>
+
+  <Heading id="color">Color</Heading>
+  <p>Cards are colored in a terminal and plain when output goes to a file or a pipe. <code class="i">NO_COLOR</code> turns color off, <code class="i">FORCE_COLOR</code> turns it on, and <code class="i">STORYTELLER_COLOR=0</code> or <code class="i">1</code> sets it for Storyteller only. In code, it's the <code class="i">colors</code> setting.</p>
+</DocsLayout>

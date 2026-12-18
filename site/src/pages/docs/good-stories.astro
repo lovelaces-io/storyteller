@@ -1,0 +1,92 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "one-story-per-piece-of-work", label: "One story per piece of work" },
+  { id: "use-the-same-name-every-time", label: "The same name every time" },
+  { id: "use-who-what-and-where", label: "Who, what and where" },
+  { id: "give-every-snag-a-why", label: "A why for every snag" },
+  { id: "pass-errors-as-they-are", label: "Errors as they are" },
+  { id: "use-chapters-for-steps-that-repeat", label: "Chapters for repeats" },
+];
+
+const oneTeller = `// storyteller.ts, once for the app
+export const teller = storyteller({ who: "shop" });
+
+// wherever work begins
+import { teller } from "./storyteller";
+app.post("/checkout", (request) =>
+  teller.story("Checkout", (story) => handle(request, story)));`;
+
+const changing = `story(\`Checkout \${id}\`, …)
+
+What kept happening
+1×  failed  Checkout ebb  card declined
+1×  failed  Checkout 22c  card declined
+1×  failed  Checkout fe4  card declined
+…and 3 more lines like these`;
+
+const same = `story("Checkout", { what: { order: id } }, …)
+
+What kept happening
+6×  failed  Checkout  card declined`;
+
+const ws = `teller.story("Sync invoices",
+  { who: "billing-worker", what: { account: account.id } },
+  async (story) => {
+    story("Fetched invoices", { what: { count: invoices.length }, where: "stripe" });
+  });`;
+
+const snag = `story("Rate limited, backing off", { why: "429 from stripe" });
+story("Using cached prices", { why: error });`;
+
+const errors = `// Not this: the error becomes {} and the story never fails
+try {
+  await charge(cart);
+} catch (error) {
+  story("Charge failed", { what: JSON.stringify(error) });
+}
+
+// This: the story fails with the error, then your code gets it
+await charge(cart);`;
+
+const chapters = `for (const account of accounts) {
+  await story.chapter("Reconcile account", async (chapter) => {
+    chapter("Fetched statements", { what: { account: account.id } });
+    chapter("Matched payments");
+  });
+}`;
+---
+
+<DocsLayout title="Good stories" description="Six habits that make stories easy to read later, for people and for agents, each with an example." path="/docs/good-stories" sections={sections}>
+  <h1>Good stories</h1>
+  <p class="lede">Six habits that make stories easy to read later, for the people and the agents who read them. The guide <code class="i">init</code> adds to <code class="i">AGENTS.md</code> teaches your agents the same ones.</p>
+
+  <Heading id="one-story-per-piece-of-work">One story per piece of work</Heading>
+  <p>A request, a job, an agent's run. Make one teller for the whole app and start a story where each piece of work begins. A teller holds settings, never moments, so sharing it is safe.</p>
+  <Code title="checkout.ts" code={oneTeller} />
+
+  <Heading id="use-the-same-name-every-time">Use the same name every time</Heading>
+  <p>Call it <code class="i">Checkout</code>, not <code class="i">Checkout a41</code>, and put the order id in <code class="i">what</code>. Then the same problem counts once, and you can still find any order.</p>
+  <Code title="storyreader recap" note="the id in the description" code={changing} lang="text" />
+  <Code title="storyreader recap" note="the id in what" code={same} lang="text" />
+  <p>Six declined cards are one problem, so they show up as one line. Search for <code class="i">ebb</code> and you still find that order.</p>
+
+  <Heading id="use-who-what-and-where">Use who, what and where</Heading>
+  <p><code class="i">who</code> is who's doing the work: a service, a worker, an agent. <code class="i">what</code> is what it's working on, or what came back. <code class="i">where</code> is where it ran, or what it called. Use ids, not people's details: an order id, not a name or an email.</p>
+  <Code title="sync.ts" code={ws} />
+
+  <Heading id="give-every-snag-a-why">Give every snag a why</Heading>
+  <p>A retry, a fallback, a slow answer: say why. A moment with a <code class="i">why</code> is a snag, and it's the first thing a reader looks for.</p>
+  <Code code={snag} />
+
+  <Heading id="pass-errors-as-they-are">Pass errors as they are</Heading>
+  <p>Don't <code class="i">JSON.stringify</code> them, and don't <code class="i">catch</code> them just to log. <code class="i">JSON.stringify(error)</code> gives <code class="i">{"{}"}</code>. Hand Storyteller the error and it keeps the message, the stack and the cause.</p>
+  <Code code={errors} />
+
+  <Heading id="use-chapters-for-steps-that-repeat">Use chapters for steps that repeat</Heading>
+  <p>Each account, file or page gets its own status and time, so the slow one stands out. Storyreader numbers repeats, <code class="i">Reconcile account #2</code>, and names the slowest.</p>
+  <Code code={chapters} />
+</DocsLayout>
