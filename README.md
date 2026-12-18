@@ -6,9 +6,14 @@
 [![license](https://img.shields.io/npm/l/@lovelaces-io/storyteller)](LICENSE)
 [![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 
-Log a piece of work as one object: a story.
+Storyteller is a logging library for TypeScript and JavaScript. Instead of lines from every request mixed together, it writes one entry per request, with everything that happened in it.
 
-Storyteller is a small TypeScript logging library. Each request, job or agent run adds a moment for each step. When the work ends, the story is logged once, as one record you can read top to bottom, store as one row, and build tools on. It has no dependencies.
+Each request, job or agent run adds a moment for each step. When the work ends, the story is logged once, as one record you can read top to bottom, store as one row, and build tools on. It has no dependencies.
+
+| Package | What it does | |
+|---|---|---|
+| [`@lovelaces-io/storyteller`](https://github.com/lovelaces-io/storyteller/tree/main/packages/core) | Writes the stories. | [![npm](https://img.shields.io/npm/v/@lovelaces-io/storyteller)](https://www.npmjs.com/package/@lovelaces-io/storyteller) |
+| [`@lovelaces-io/storyreader`](https://github.com/lovelaces-io/storyteller/tree/main/packages/reader) | Reads them back, as a person or an agent: `recap`, `skim`, `gist`, `read`. | [![npm](https://img.shields.io/npm/v/@lovelaces-io/storyreader)](https://www.npmjs.com/package/@lovelaces-io/storyreader) |
 
 ## Why
 
