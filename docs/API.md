@@ -81,7 +81,7 @@ type Story = {
   status: "ok" | "snag" | "failed";
   took: number;              // milliseconds
   moments: (Moment | Story)[]; // chapters are stories inside moments
-  dropped?: number;          // moments past the limit, counted
+  dropped?: number;          // stories dropped before this one, when too many were in delivery
 };
 
 type Moment = { description?: string; who?: JsonValue; what?: JsonValue; where?: JsonValue; when: string; why?: Why };

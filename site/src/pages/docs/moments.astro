@@ -1,0 +1,88 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "a-moment", label: "A moment" },
+  { id: "the-ws", label: "The Ws" },
+  { id: "the-story", label: "The story" },
+  { id: "any-value", label: "Any value" },
+  { id: "secrets", label: "Secrets" },
+];
+
+const adding = `story("Charged", { what: charge, where: "stripe" });
+story({ what: { step: 3 } });            // only the Ws
+story("Retrying", { why: "gateway timeout" });`;
+
+const tellerWs = `export const teller = storyteller({
+  who: "shop",
+  where: { region: "us-east" },
+});`;
+
+const record = `{
+  "description": "Checkout",
+  "who": "shop",
+  "what": { "order": "a41" },
+  "when": "2026-12-17T14:30:00.100Z",
+  "status": "ok",
+  "took": 1400,
+  "moments": [
+    { "description": "Cart checked", "what": { "items": 2 }, "when": "2026-12-17T14:30:00.400Z" },
+    { "description": "Charged", "what": { "id": "ch_8f2", "amount": 4200 }, "when": "2026-12-17T14:30:01.200Z" }
+  ]
+}`;
+
+const anything = `story("Odd values", {
+  what: {
+    total: 4200n,
+    regions: new Map([["us-east", 2]]),
+    tags: new Set(["a", "b"]),
+    apiKey: "sk_live_abc123",
+  },
+});`;
+
+const stored = `{
+  "total": "4200n",
+  "regions": { "@type": "Map", "entries": { "us-east": 2 } },
+  "tags": { "@type": "Set", "values": ["a", "b"] },
+  "apiKey": "[redacted]"
+}`;
+---
+
+<DocsLayout title="Moments and the Ws" description="What a moment holds: a description, then who, what, where, when and why. Any value goes in, plain JSON comes out." path="/docs/moments" sections={sections}>
+  <h1>Moments and the Ws</h1>
+  <p class="lede">A moment is one thing that happened: a sentence for a person, then who, what, where, when and why. Every moment has the same fields, in the same order.</p>
+
+  <Heading id="a-moment">A moment</Heading>
+  <p>Call the story with a description and any of the Ws. The description is optional, but worth writing: it's the line a person reads first. <code class="i">when</code> is added for you.</p>
+  <Code code={adding} />
+
+  <Heading id="the-ws">The Ws</Heading>
+  <div class="table"><table>
+    <thead><tr><th>Field</th><th>What goes in it</th></tr></thead>
+    <tbody>
+      <tr><td><code class="i">description</code></td><td>A short sentence that stays the same every time: <code class="i">Charged</code>, not <code class="i">Charged a41</code>.</td></tr>
+      <tr><td><code class="i">who</code></td><td>Who's doing the work: a service, a worker, an agent.</td></tr>
+      <tr><td><code class="i">what</code></td><td>What it's working on, or what came back: ids, counts, a response.</td></tr>
+      <tr><td><code class="i">where</code></td><td>Where it ran, or what it called: a provider, a region, a table.</td></tr>
+      <tr><td><code class="i">when</code></td><td>Set for you, as an ISO time.</td></tr>
+      <tr><td><code class="i">why</code></td><td>Why it went wrong: words or an error. A moment with a why is a <a href="/docs/snags">snag</a>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Give a <code class="i">who</code> or <code class="i">where</code> to the teller and it's on every story:</p>
+  <Code title="storyteller.ts" code={tellerWs} />
+
+  <Heading id="the-story">The story</Heading>
+  <p>A story has the same fields as a moment, then <code class="i">status</code> (<code class="i">ok</code>, <code class="i">snag</code> or <code class="i">failed</code>), <code class="i">took</code> in milliseconds, and its <code class="i">moments</code>. Fields you leave out are left out. Every audience gets this object, ready for <code class="i">JSON.stringify</code>.</p>
+  <Code title="the story, as JSON" code={record} lang="json" />
+
+  <Heading id="any-value">Any value</Heading>
+  <p><code class="i">who</code>, <code class="i">what</code>, <code class="i">where</code> and <code class="i">why</code> take any value: API responses, errors, Maps, Sets, BigInts, dates, class instances. Don't flatten them or <code class="i">JSON.stringify</code> them first. Everything is stored as plain JSON, so nothing comes out as <code class="i">[object Object]</code>.</p>
+  <Code title="probe.ts" code={anything} />
+  <Code title="what it stores" code={stored} lang="json" />
+  <p>Circular references are marked with the path they point back to. Very deep or very large values are cut and marked <code class="i">@truncated</code>: past 6 levels, 100 items, 100 keys, or 8,000 characters in one string. Logging never throws, so a strange value can't break your app.</p>
+
+  <Heading id="secrets">Secrets</Heading>
+  <p>Values under secret-looking keys, such as <code class="i">password</code>, <code class="i">token</code> or <code class="i">apiKey</code>, become <code class="i">[redacted]</code>. So do secrets that look like one anywhere in a string: API keys, bearer tokens, passwords in URLs. <code class="i">redact: false</code> turns this off, and a function adds your own rule after the built-in ones. It catches the common formats, not every secret, so keep personal details out of stories.</p>
+</DocsLayout>

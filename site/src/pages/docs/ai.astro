@@ -1,0 +1,51 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+// The block init writes, read from the file that ships, so the page can't drift from it
+import guide from "../../../../packages/core/snippets/agents-section.md?raw";
+
+const sections = [
+  { id: "set-it-up", label: "Set it up" },
+  { id: "the-guide", label: "The guide" },
+  { id: "where-agents-look", label: "Where agents look" },
+  { id: "output-a-program-can-read", label: "Output for programs" },
+  { id: "reading-stories-back", label: "Reading stories back" },
+];
+
+const setup = "Add Storyteller logging to this project. Run npx @lovelaces-io/storyteller init, then follow the guide it adds to AGENTS.md: one story for each request handler and background job, and let errors throw.";
+const read = "Read our logs with npx @lovelaces-io/storyreader. Start with recap --json, then gist <ref> --json for any story that needs a closer look.";
+const guideBody = guide.replace(/<!--[^>]*-->\n?/g, "").trim();
+
+const json = `$ STORYTELLER_FORMAT=json node checkout.js
+{"description":"Checkout","who":"shop","what":{"order":"a41"},"when":"2026-12-17T14:30:00.100Z","status":"ok","took":1400,"moments":[…]}`;
+---
+
+<DocsLayout title="Using it with AI" description="Set up Storyteller with your AI assistant, the guide it gives your agents, and how agents read stories back." path="/docs/ai" sections={sections}>
+  <h1>Using it with AI</h1>
+  <p class="lede">Your assistant can set Storyteller up, and your agents can log with it and read the stories back. The guide is in your repo and in the package, so they don't need to look anything up.</p>
+
+  <Heading id="set-it-up">Set it up</Heading>
+  <p>Paste this into your assistant:</p>
+  <div class="way"><pre>{setup}</pre><button class="copy" type="button" data-copy={setup}>copy prompt</button></div>
+  <p>It runs <code class="i">init</code>, which writes your <code class="i">storyteller.ts</code> and adds the guide below to <code class="i">AGENTS.md</code> (or <code class="i">CLAUDE.md</code>). Then it wraps your handlers and jobs in stories. Review the change like any other.</p>
+
+  <Heading id="the-guide">The guide your agents read</Heading>
+  <p>This is the section <code class="i">init</code> adds. It sits between two markers, so running <code class="i">init</code> again refreshes it and leaves the rest of the file alone. You can paste it in yourself instead.</p>
+  <Code title="AGENTS.md" note="added by init" code={guideBody} lang="text" />
+
+  <Heading id="where-agents-look">Where agents look</Heading>
+  <ul>
+    <li><b>Your repo:</b> the guide in <code class="i">AGENTS.md</code> or <code class="i">CLAUDE.md</code>.</li>
+    <li><b>The package:</b> <code class="i">node_modules/@lovelaces-io/storyteller/AGENTS.md</code>, the full guide, and <code class="i">llms.txt</code>, the short one. They match the version installed.</li>
+    <li><b>This site:</b> <a href="/llms.txt">llms.txt</a> and <a href="/llms-full.txt">llms-full.txt</a>, served from the same files.</li>
+  </ul>
+
+  <Heading id="output-a-program-can-read">Output a program can read</Heading>
+  <p>Set <code class="i">STORYTELLER_FORMAT=json</code> and each story prints as one line of JSON, with the same fields every time. An agent running your tests or your app can read it without parsing text.</p>
+  <Code title="terminal" code={json} lang="sh" />
+
+  <Heading id="reading-stories-back">Reading stories back</Heading>
+  <p>Save stories as JSON lines with an <a href="/docs/audiences">audience</a>, and an agent can read them with <a href="/docs/storyreader">storyreader</a>. Its JSON answers are small: one failed story's gist is about 500 bytes. Tell it:</p>
+  <div class="way"><pre>{read}</pre><button class="copy" type="button" data-copy={read}>copy prompt</button></div>
+</DocsLayout>

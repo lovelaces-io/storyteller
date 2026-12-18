@@ -1,48 +1,85 @@
 ---
 import DocsLayout from "../../layouts/DocsLayout.astro";
-import Terminal from "../../components/Terminal.astro";
-import { quickStartCode, outputCode } from "../../content/samples";
-const sections = [{"id": "install", "label": "Install"}, {"id": "your-first-story", "label": "Your first story"}, {"id": "what-comes-out", "label": "What comes out"}, {"id": "two-shapes-one-story", "label": "Two shapes, one story"}, {"id": "where-next", "label": "Where next"}];
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "install", label: "Install" },
+  { id: "tell-a-story", label: "Tell a story" },
+  { id: "run-it", label: "Run it" },
+  { id: "good-stories", label: "Good stories" },
+  { id: "with-ai", label: "With AI" },
+  { id: "coming-from-an-older-version", label: "Older versions" },
+  { id: "next", label: "Next" },
+];
+
+const init = "npx @lovelaces-io/storyteller init";
+const prompt = "Add Storyteller logging to this project. Run npx @lovelaces-io/storyteller init, then follow the guide it adds to AGENTS.md: one story for each request handler and background job, and let errors throw.";
+const upgradePrompt = "Upgrade Storyteller in this project to 1.0. Run npx @lovelaces-io/storyteller@1 upgrade --json, change each call it lists, then run the tests. What changed and why: https://github.com/lovelaces-io/storyteller/blob/main/UPGRADING.md";
+
+const checkout = `import { teller } from "./storyteller";
+
+export const checkout = (cart) =>
+  teller.story("Checkout",
+    { what: { order: cart.orderId } },
+    async (story) => {
+      story("Cart checked", { what: { items: cart.size } });
+      const charge = await pay(cart);
+      story("Charged", { what: charge });
+
+      await story.chapter("Receipt", async (receipt) => {
+        receipt("Rendered");
+        await send(charge);
+        receipt("Sent", { where: "email" });
+      });
+    });`;
+
+const card = `ok  Checkout {order=a41}  shop · 1.4s · 3 moments
+14:30:00  Cart checked  {items=2}
+14:30:01  Charged  {id=ch_8f2 amount=4200}
+14:30:01  Receipt  0.1s
+14:30:01    Rendered
+14:30:01    Sent  @email`;
 ---
 
-<DocsLayout title="Getting started" description="Install Storyteller, report your first story, and see the record it produces. Two minutes, zero dependencies." path="/docs" sections={sections}>
+<DocsLayout title="Getting started" description="Install Storyteller, tell your first story, and see it in the terminal. One story per piece of work, logged once." path="/docs" sections={sections}>
   <h1>Getting started</h1>
-  <p class="lede">Install it, report a few beats of work, finish the story, and look at what came out. Two minutes.</p>
+  <p class="lede">One story per piece of work. A moment for each thing that happens. It's logged once, when the work ends.</p>
 
-  <h2 id="install">Install<a class="heading-anchor" href="#install" aria-label="Link to this section">#</a></h2>
-  <p>One command sets a project up: it installs the package, writes a configured storyteller, and adds a short guide to your <code>AGENTS.md</code> so any agent working in the repo knows how to use it.</p>
-  <div class="install-cmd"><span class="prompt">$</span> npx @lovelaces-io/storyteller init <button class="copy-btn" type="button" data-copy="npx @lovelaces-io/storyteller init">copy</button></div>
-  <p>Safe to run again later — it never overwrites anything you've edited. Or just install the package and wire it up yourself:</p>
-  <div class="install-cmd"><span class="prompt">$</span> npm install @lovelaces-io/storyteller <button class="copy-btn" type="button" data-copy="npm install @lovelaces-io/storyteller">copy</button></div>
+  <Heading id="install">1. Install</Heading>
+  <div class="install"><span class="p">$</span><code>{init}</code><button class="copy" type="button" data-copy={init}>copy</button></div>
+  <p>This installs the package and writes <code class="i">storyteller.ts</code> (or <code class="i">.js</code>), which exports your teller: <code class="i">{'export const teller = storyteller({ who: "shop" })'}</code>, with your project's name. It also adds a short guide to <code class="i">AGENTS.md</code>, or to <code class="i">CLAUDE.md</code> if you have one. Running it again never overwrites your <code class="i">storyteller.ts</code>.</p>
+  <p>To install only the package: <code class="i">npm install @lovelaces-io/storyteller</code>. It has no dependencies and works with <code class="i">import</code> and <code class="i">require</code>.</p>
 
-  <h2 id="your-first-story">Your first story<a class="heading-anchor" href="#your-first-story" aria-label="Link to this section">#</a></h2>
-  <p>Report each beat as it happens. When the work is done, finish. Everything you reported becomes one record.</p>
-  <Terminal title="app.ts" code={quickStartCode} />
-  <p><code>report()</code> takes a message, or any value at all — an error, an API response, a Map. <code>finish()</code> takes a title and, optionally, a level and an error.</p>
+  <Heading id="tell-a-story">2. Tell a story where the work happens</Heading>
+  <p>In a request handler, a job, a script: wherever one piece of work begins. Each call to <code class="i">teller.story()</code> is its own story, so work running at the same time never mixes.</p>
+  <Code title="checkout.ts" code={checkout} />
+  <p>The story ends when the function returns. If it throws, the story fails with the error, and the error carries on to your code as before. A chapter is part of its story: the receipt's moments land inside the checkout's one record.</p>
 
-  <h2 id="what-comes-out">What comes out<a class="heading-anchor" href="#what-comes-out" aria-label="Link to this section">#</a></h2>
-  <p>The console prints a readable report by default. Underneath is a clean JSON record you can store anywhere:</p>
-  <Terminal title="JSON.stringify(event)" code={outputCode} />
-  <p>That's the whole story, in one place: what happened, in order, how long it took, who did it, and how it ended.</p>
+  <Heading id="run-it">3. Run it</Heading>
+  <p>In a terminal you get one card per story. Set <code class="i">STORYTELLER_FORMAT=json</code> to print one JSON line per story instead. <a href="/docs/audiences">Audiences</a> always get the story as an object.</p>
+  <Code title="terminal" code={card} lang="text" />
 
-  <h2 id="two-shapes-one-story">Two shapes, one story<a class="heading-anchor" href="#two-shapes-one-story" aria-label="Link to this section">#</a></h2>
-  <div class="comparison">
-    <div>
-      <p class="comparison-label level-tell">Story — JSON</p>
-      <p>What you <strong>store</strong>. Database, log file, monitoring, an agent's memory. <code>JSON.stringify(event)</code> is the complete row.</p>
-    </div>
-    <div>
-      <p class="comparison-label level-warn">Report — text</p>
-      <p>What you <strong>read</strong>. Console, terminal, a Discord message. <code>formatStory(event)</code> or <code>event.summarize()</code>.</p>
-    </div>
-  </div>
-  <div class="callout"><p>Keep these separate in your head. Storage audiences get the record; people get the report. Never store the formatted text.</p></div>
-
-  <h2 id="where-next">Where next<a class="heading-anchor" href="#where-next" aria-label="Link to this section">#</a></h2>
+  <Heading id="good-stories">Good stories</Heading>
+  <p>A few habits get the most out of every story, for the people and the agents who read them later. <a href="/docs/good-stories">Good stories</a> has an example of each.</p>
   <ul>
-    <li><a href="/docs/narration">Collected &amp; live</a> — watch beats arrive as they happen instead of waiting for the end.</li>
-    <li><a href="/docs/audiences">Audiences</a> — send stories to your database, to Discord, to anything.</li>
-    <li><a href="/docs/library">The Library</a> — keep stories, ask in words, let an agent read them back.</li>
-    <li><a href="/docs/agents">Agents &amp; init</a> — make every agent in your repo narrate its work.</li>
+    <li><b>One story per piece of work.</b> A request, a job, an agent's run. One teller for the whole app.</li>
+    <li><b>Use the same name every time.</b> Call it <code class="i">Checkout</code>, not <code class="i">Checkout a41</code>, and put the order id in <code class="i">what</code>.</li>
+    <li><b>Use who, what and where.</b> Who is doing the work, what it's working on, where it ran. Use ids, not people's details.</li>
+    <li><b>Give every snag a why.</b> A retry, a fallback, a slow answer: say why.</li>
+    <li><b>Pass errors as they are.</b> Don't <code class="i">JSON.stringify</code> them, and don't <code class="i">catch</code> them just to log.</li>
+    <li><b>Use chapters for steps that repeat.</b> Each account, file or page gets its own status and time.</li>
   </ul>
+
+  <Heading id="with-ai">Doing this with AI?</Heading>
+  <p>Paste this into your assistant. It runs <code class="i">init</code>, reads the guide, and wires up your handlers the same way. <a href="/docs/ai">Using it with AI</a> has more.</p>
+  <div class="way"><pre>{prompt}</pre><button class="copy" type="button" data-copy={prompt}>copy prompt</button></div>
+
+  <Heading id="coming-from-an-older-version">Coming from an older version?</Heading>
+  <p>Projects on 0.x keep working, and npm won't move them to 1.0 on its own. To upgrade, give your agent this:</p>
+  <div class="way"><pre>{upgradePrompt}</pre><button class="copy" type="button" data-copy={upgradePrompt}>copy prompt</button></div>
+  <p>Or run <code class="i">npx @lovelaces-io/storyteller@1 upgrade</code> yourself. It lists every old call as <code class="i">file:line</code> with what to write instead, and changes nothing. <a href="https://github.com/lovelaces-io/storyteller/blob/main/UPGRADING.md">UPGRADING.md</a> maps each one.</p>
+
+  <Heading id="next">Next</Heading>
+  <p><a href="/docs/live">Collected and live</a> to watch moments as they happen. <a href="/docs/audiences">Audiences</a> to send stories to a file or a database. <a href="/docs/storyreader">Storyreader</a> to read them back, yourself or with an agent.</p>
 </DocsLayout>

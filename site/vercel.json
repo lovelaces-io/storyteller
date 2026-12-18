@@ -2,7 +2,49 @@
   "headers": [
     {
       "source": "/fonts/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/docs/narration",
+      "destination": "/docs/live",
+      "permanent": true
+    },
+    {
+      "source": "/docs/agents",
+      "destination": "/docs/ai",
+      "permanent": true
+    },
+    {
+      "source": "/docs/reporting",
+      "destination": "/docs/moments",
+      "permanent": true
+    },
+    {
+      "source": "/docs/library",
+      "destination": "/docs/storyreader",
+      "permanent": true
+    },
+    {
+      "source": "/docs/migration",
+      "destination": "/docs#coming-from-an-older-version",
+      "permanent": true
+    },
+    {
+      "source": "/docs/examples",
+      "destination": "/docs",
+      "permanent": true
+    },
+    {
+      "source": "/docs/faq",
+      "destination": "/docs",
+      "permanent": true
     }
   ]
 }

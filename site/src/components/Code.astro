@@ -1,0 +1,58 @@
+---
+/**
+ * A code window: a tab with the file name, then the code, colored the way the
+ * home page colors it. Keywords are bright, strings green, comments dim. Plain
+ * text and shell output are only escaped.
+ */
+interface Props {
+  code: string;
+  /** The file name or command shown in the tab */
+  title?: string;
+  /** A note on the right of the tab */
+  note?: string;
+  lang?: "ts" | "sh" | "json" | "text";
+}
+
+const { code, title, note, lang = "ts" } = Astro.props;
+
+const KEYWORDS = new Set(["import", "from", "export", "const", "let", "async", "await", "function", "return", "try", "catch", "throw", "new", "if", "for", "of", "type"]);
+
+/** Escape text for HTML */
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Color TypeScript: one pass over comments, strings and words, so a keyword inside a string stays a string */
+function colorTypeScript(source: string): string {
+  return source.replace(/(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|'(?:[^'\\\n]|\\.)*')|\b([a-z]+)\b|([^/"`'a-z]+|.)/gs, (_match, comment, text, word, other) => {
+    if (comment) return `<span class="f">${escapeHtml(comment)}</span>`;
+    if (text) return `<span class="s">${escapeHtml(text)}</span>`;
+    if (word) return KEYWORDS.has(word) ? `<span class="k">${word}</span>` : word;
+    return escapeHtml(other);
+  });
+}
+
+/** Color JSON: keys blue, strings green, numbers and literals amber */
+function colorJson(source: string): string {
+  return escapeHtml(source).replace(/("(?:[^"\\]|\\.)*")(\s*:)?|\b(-?\d+(?:\.\d+)?|true|false|null)\b/g, (_match, text, colon, value) => {
+    if (text) return colon ? `<span class="jk">${text}</span>${colon}` : `<span class="s">${text}</span>`;
+    return `<span class="jn">${value}</span>`;
+  });
+}
+
+/** Color a shell session: the prompt green, comments dim */
+function colorShell(source: string): string {
+  return source.split("\n").map((line) => {
+    if (line.startsWith("$ ")) return `<span class="g">$</span> ${escapeHtml(line.slice(2))}`;
+    if (line.startsWith("#")) return `<span class="f">${escapeHtml(line)}</span>`;
+    return escapeHtml(line);
+  }).join("\n");
+}
+
+const html = lang === "ts" ? colorTypeScript(code) : lang === "json" ? colorJson(code) : lang === "sh" ? colorShell(code) : escapeHtml(code);
+---
+
+<div class="win">
+  {title && <div class="tab"><b>{title}</b>{note && <span>{note}</span>}</div>}
+  <pre set:html={html} />
+</div>

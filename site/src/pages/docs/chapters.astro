@@ -1,28 +1,62 @@
 ---
 import DocsLayout from "../../layouts/DocsLayout.astro";
-import Terminal from "../../components/Terminal.astro";
-import { chapterCode, treeCode } from "../../content/samples";
-const sections = [{"id": "opening-one", "label": "Opening one"}, {"id": "what-a-chapter-inherits", "label": "What a chapter inherits"}, {"id": "rebuilding-the-run", "label": "Rebuilding the run"}];
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "a-chapter", label: "A chapter" },
+  { id: "how-it-looks", label: "How it looks" },
+  { id: "when-a-chapter-goes-wrong", label: "When one goes wrong" },
+  { id: "ending-one-yourself", label: "Ending one yourself" },
+];
+
+const code = `await teller.story("Nightly sync", async (story) => {
+  story("Loaded accounts", { what: { accounts: accounts.length } });
+
+  for (const account of accounts) {
+    await story.chapter("Reconcile account", async (chapter) => {
+      chapter("Fetched statements", { what: { account: account.id }, where: "bank-api" });
+      chapter("Matched payments");
+    });
+  }
+});`;
+
+const card = `snag  Nightly sync  billing · 41.4s · 4 moments
+05:00:00  Loaded accounts  {accounts=3}
+05:00:00  Reconcile account  11.0s
+05:00:06    Fetched statements  {account=acct-1}  @bank-api
+05:00:11    Matched payments
+05:00:11  snag  Reconcile account  19.0s
+05:00:17    Fetched statements  {account=acct-2}  @bank-api
+05:00:25    snag  Rate limited, backing off  @bank-api
+            why: 429 from bank-api
+05:00:30    Matched payments
+05:00:30  Reconcile account  11.2s
+05:00:36    Fetched statements  {account=acct-3}  @bank-api
+05:00:41    Matched payments`;
+
+const manual = `const upload = story.chapter("Upload");
+upload("Sent part", { what: { part: 1 } });
+await upload.end();`;
 ---
 
-<DocsLayout title="Chapters" description="Real work nests. chapter() keeps each piece a complete story of its own, linked to its parent, so a whole run rebuilds as a tree." path="/docs/chapters" sections={sections}>
+<DocsLayout title="Chapters" description="A chapter is part of a story with its own status and time. Use one for each step that repeats." path="/docs/chapters" sections={sections}>
   <h1>Chapters</h1>
-  <p class="lede">Real work nests. An agent spawns subtasks; a batch runs one operation per item; a request crosses services. <code>chapter()</code> keeps each piece a complete story of its own, linked to its parent.</p>
+  <p class="lede">A chapter is part of a story with its own status and time. It lands in the story's moments, so the whole piece of work is still one record.</p>
 
-  <h2 id="opening-one">Opening one<a class="heading-anchor" href="#opening-one" aria-label="Link to this section">#</a></h2>
-  <Terminal title="sync.ts" code={chapterCode} />
-  <p>Each chapter emits its own record, carrying <code>parentStoryId</code>. It's <em>not</em> folded into the parent's beats — one record per story stays true, and a nested story is still a story.</p>
+  <Heading id="a-chapter">A chapter</Heading>
+  <p>Call <code class="i">story.chapter()</code> with a description and the work. Like a story, it ends when the work returns and fails if it throws. Use one for each step that repeats: an account, a file, a page.</p>
+  <Code title="sync.ts" code={code} />
 
-  <h2 id="what-a-chapter-inherits">What a chapter inherits<a class="heading-anchor" href="#what-a-chapter-inherits" aria-label="Link to this section">#</a></h2>
-  <ul>
-    <li><strong>The parent's audiences</strong> — the same registry, not a copy. An audience you add to the parent later reaches the chapter too; remove one and it's gone for both.</li>
-    <li><strong>Origin</strong>, shallow-merged with anything you pass. Above, each chapter keeps <code>who: "sync-agent"</code> and adds its own <code>what</code>.</li>
-    <li><strong>Narration, level threshold, error handling, and the in-flight bound</strong> — all overridable per chapter.</li>
-  </ul>
-  <p><code>parentStoryId</code> is captured when the chapter is created, so a parent that finishes first doesn't orphan its chapters.</p>
+  <Heading id="how-it-looks">How it looks</Heading>
+  <p>Each chapter shows its time, and its moments sit under it. The slow one stands out, and so does the one with a snag.</p>
+  <Code title="terminal" code={card} lang="text" />
+  <p>Storyreader numbers repeated chapters, <code class="i">Reconcile account #2</code>, and names the slowest one. The <a href="/docs/api#rows">database rows</a> use the same numbers.</p>
 
-  <h2 id="rebuilding-the-run">Rebuilding the run<a class="heading-anchor" href="#rebuilding-the-run" aria-label="Link to this section">#</a></h2>
-  <p>Follow <code>parentStoryId</code> and the whole run comes back as a tree. Nest as deep as the work does.</p>
-  <Terminal title="tree.ts" code={treeCode} />
-  <div class="callout"><p>This is what turns a pile of records into a trace — and it's the precondition for asking "what happened during that run?" across more than one step.</p></div>
+  <Heading id="when-a-chapter-goes-wrong">When a chapter goes wrong</Heading>
+  <p>A chapter with a snag makes its story a snag. A chapter that throws fails, and the error carries on into the story's work. If the story's work catches it and goes on, the story is a snag. If not, the story fails too.</p>
+
+  <Heading id="ending-one-yourself">Ending one yourself</Heading>
+  <p>Without the work, <code class="i">story.chapter(description)</code> returns a chapter to end yourself, with <code class="i">end()</code> or <code class="i">fail(why)</code>, the same as <code class="i">teller.begin()</code>.</p>
+  <Code code={manual} />
 </DocsLayout>

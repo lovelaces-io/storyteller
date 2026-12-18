@@ -1,0 +1,119 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "four-views", label: "Four views" },
+  { id: "the-command", label: "The command" },
+  { id: "in-code", label: "In code" },
+  { id: "text-html-or-json", label: "Text, HTML or JSON" },
+  { id: "for-agents", label: "For agents" },
+  { id: "stories-from-somewhere-else", label: "Stories from elsewhere" },
+  { id: "older-records", label: "Older records" },
+];
+
+const recap = `$ npx @lovelaces-io/storyreader recap stories.jsonl
+2026-12-17 14:00 to 14:58 · 197 stories · 181 ok · 9 snag · 7 failed
+
+What kept happening
+  8×  snag    Checkout      gateway timeout  [a370ae]
+  6×  failed  Checkout      card declined  [6466e5]
+  2×  snag    Nightly sync  429 from bank-api  [1b5351]
+  1×  failed  Nightly sync  503 from bank-api  [c7f757]`;
+
+const gist = `Nightly sync failed after 36.4s. sync, 3 chapters, 7 moments, 14:00:44.  [b86164]
+  +25.2s  in Reconcile account #2: "Rate limited, backing off", because 429 from bank-api.
+         just before: "Fetched statements"
+  It stopped in Reconcile account #3 at +36.4s, because 503 from bank-api.
+         last moment: "Fetched statements"
+  Slowest chapter: Reconcile account #2, 19.0s.`;
+
+const command = `$ npx @lovelaces-io/storyreader recap stories.jsonl --since 1h
+$ npx @lovelaces-io/storyreader skim stories.jsonl --failed --first 20
+$ npx @lovelaces-io/storyreader gist stories.jsonl b86164
+$ tail -n 500 app.log | npx @lovelaces-io/storyreader --failed`;
+
+const inCode = `import { readFileSync } from "node:fs";
+import { gist, recap, shelf, skim } from "@lovelaces-io/storyreader";
+
+const stories = shelf(readFileSync("stories.jsonl", "utf8"));
+
+console.log(recap(stories.since("1h")));
+console.log(skim(stories.failed().newest().first(20)));
+console.log(gist(stories.find("b86164")!));`;
+
+const asJson = `const answer = recap(stories.since("1h"), { as: "json" });
+// { stories: 197, ok: 181, snag: 9, failed: 7, threads: [...], slowest: [...], latestFailures: [...] }`;
+
+const forAgents = "Read our logs with npx @lovelaces-io/storyreader. Start with recap --json, then gist <ref> --json for any story that needs a closer look.";
+
+const check = `import { check } from "@lovelaces-io/storyreader";
+
+const result = check(request.body);
+if ("reason" in result) return response.status(400).json({ error: result.reason });
+await saveStory(result.story);`;
+---
+
+<DocsLayout title="Storyreader" description="Read Storyteller stories as a person or an agent: recap, skim, gist and read, as text, HTML or JSON." path="/docs/storyreader" sections={sections}>
+  <h1>Storyreader</h1>
+  <p class="lede">Read stories back, yourself or with an agent. Four views, from an hour down to one moment, each as text, HTML or JSON. A separate package, with no dependencies.</p>
+  <div class="install"><span class="p">$</span><code>npm install @lovelaces-io/storyreader</code><button class="copy" type="button" data-copy="npm install @lovelaces-io/storyreader">copy</button></div>
+  <p>It reads stories as plain JSON and doesn't need Storyteller installed, so it works on stories saved by another service or another machine.</p>
+
+  <Heading id="four-views">Four views</Heading>
+  <div class="table"><table>
+    <thead><tr><th>View</th><th>Answers</th></tr></thead>
+    <tbody>
+      <tr><td><code class="i">recap</code></td><td>What happened over this period? It counts what kept going wrong.</td></tr>
+      <tr><td><code class="i">skim</code></td><td>What ran, one line each?</td></tr>
+      <tr><td><code class="i">gist</code></td><td>What mattered in this one story?</td></tr>
+      <tr><td><code class="i">read</code></td><td>Everything that happened in this one, timed from its start.</td></tr>
+    </tbody>
+  </table></div>
+  <Code title="terminal" code={recap} lang="sh" />
+  <p><code class="i">gist</code> is what you'd tell a teammate:</p>
+  <Code title="storyreader gist stories.jsonl b86164" code={gist} lang="text" />
+  <p>The six characters in brackets are the story's ref. Use it to name one story in a file of thousands.</p>
+
+  <Heading id="the-command">The command</Heading>
+  <p>It reads a file, or what's piped in. <code class="i">skim</code> is the default view. Filters are flags: <code class="i">--failed --snags --ok --since 1h --until 30m --about text --by who --slower-than 2s --newest --first 20</code>. Run <code class="i">storyreader --help</code> for the full list.</p>
+  <Code title="terminal" code={command} lang="sh" />
+
+  <Heading id="in-code">In code</Heading>
+  <p><code class="i">shelf()</code> loads JSON lines, a JSON array, log lines with a prefix before the JSON, or an array of rows from a database. It skips anything that isn't a story and counts it. Each filter returns a new shelf.</p>
+  <Code title="report.ts" code={inCode} />
+  <div class="table"><table>
+    <thead><tr><th>Filter</th><th>Keeps</th></tr></thead>
+    <tbody>
+      <tr><td><code class="i">.failed()</code> <code class="i">.snags()</code> <code class="i">.ok()</code></td><td>Stories that went this way</td></tr>
+      <tr><td><code class="i">.since("1h")</code> <code class="i">.until(date)</code></td><td>Stories that started in a period: a date, or <code class="i">90s</code>, <code class="i">5m</code>, <code class="i">1h</code>, <code class="i">2d</code> back from now</td></tr>
+      <tr><td><code class="i">.about("bank-api")</code></td><td>Stories that mention this text anywhere</td></tr>
+      <tr><td><code class="i">.by("billing")</code></td><td>Stories told by this <code class="i">who</code></td></tr>
+      <tr><td><code class="i">.slowerThan("2s")</code></td><td>Stories that took longer than this</td></tr>
+      <tr><td><code class="i">.newest()</code> <code class="i">.oldest()</code> <code class="i">.first(20)</code> <code class="i">.last(20)</code></td><td>An order, and how many</td></tr>
+      <tr><td><code class="i">.find("b86164")</code></td><td>The one story with this ref</td></tr>
+    </tbody>
+  </table></div>
+
+  <Heading id="text-html-or-json">Text, HTML or JSON</Heading>
+  <ul>
+    <li><b>Text</b>, the default, for a terminal or a chat. <code class="i">colors: true</code> colors the status words.</li>
+    <li><b>HTML</b> for a page: plain HTML with <code class="i">storyreader</code> class names, for any framework. Chapters fold, and the ones that went wrong start open. Every value is escaped.</li>
+    <li><b>JSON</b> for an agent or a program, in a fixed shape, kept small.</li>
+  </ul>
+  <Code code={asJson} />
+  <p>From the command, <code class="i">--as html</code> writes a whole page and <code class="i">--json</code> answers in JSON. JSON is indented and colored in a terminal, and one compact line when it's piped. <code class="i">--pretty</code> and <code class="i">--compact</code> choose for you.</p>
+
+  <Heading id="for-agents">For agents</Heading>
+  <p>An agent reads a small answer instead of the raw log: one failed story's gist is about 500 bytes, where the story itself is about 3,500. Tell it:</p>
+  <div class="way"><pre>{forAgents}</pre><button class="copy" type="button" data-copy={forAgents}>copy prompt</button></div>
+
+  <Heading id="stories-from-somewhere-else">Stories from somewhere else</Heading>
+  <p>When stories arrive from a file, a log or a request, check each one before you trust it. <code class="i">check()</code> takes a value or its JSON text and never throws.</p>
+  <Code code={check} />
+  <p>A reason is one of <code class="i">not a story</code>, <code class="i">legacy</code>, <code class="i">too large</code> (over 256 KiB unless you pass <code class="i">maxBytes</code>), <code class="i">bad time</code> or <code class="i">bad shape</code>.</p>
+
+  <Heading id="older-records">Older records</Heading>
+  <p>Records from Storyteller 0.x aren't 1.0 stories, so the views leave them out and say how many: <code class="i">1 legacy record (0.x) not shown.</code> <code class="i">storyreader legacy stories.jsonl</code> lists them as they were saved.</p>
+</DocsLayout>

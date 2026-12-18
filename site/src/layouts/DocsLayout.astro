@@ -1,46 +1,43 @@
 ---
 import Base from "./Base.astro";
-import AgentLinks from "../components/AgentLinks.astro";
 
 interface Props {
   title: string;
-  description?: string;
+  description: string;
   path: string;
-  /** The page's h2 sections, for the right rail. Static, so it reads without JS. */
+  /** The page's sections, for the right rail. Static, so it reads without JS. */
   sections?: { id: string; label: string }[];
 }
 
 const { title, description, path, sections = [] } = Astro.props;
 
+// The docs in reading order. `short` is the label on a phone, where the sidebar becomes a row of pills.
 const groups = [
-  { heading: "start here", pages: [
-    { href: "/docs", label: "Getting started" },
-    { href: "/docs/narration", label: "Collected & live" },
-    { href: "/docs/reporting", label: "Reporting & context" },
+  { heading: "Start here", pages: [
+    { href: "/docs", label: "Getting started", short: "Start" },
+    { href: "/docs/ai", label: "Using it with AI", short: "With AI" },
+    { href: "/docs/live", label: "Collected and live", short: "Live" },
   ] },
-  { heading: "deliver", pages: [
-    { href: "/docs/audiences", label: "Audiences" },
-    { href: "/docs/chapters", label: "Chapters" },
+  { heading: "Write stories", pages: [
+    { href: "/docs/good-stories", label: "Good stories", short: "Good stories" },
+    { href: "/docs/moments", label: "Moments and the Ws", short: "Moments" },
+    { href: "/docs/snags", label: "Snags and failures", short: "Snags" },
+    { href: "/docs/chapters", label: "Chapters", short: "Chapters" },
   ] },
-  { heading: "read", pages: [
-    { href: "/docs/library", label: "The Library" },
+  { heading: "Deliver and read", pages: [
+    { href: "/docs/audiences", label: "Audiences", short: "Audiences" },
+    { href: "/docs/storyreader", label: "Storyreader", short: "Storyreader" },
   ] },
-  { heading: "for agents", pages: [
-    { href: "/docs/agents", label: "Agents & init" },
-  ] },
-  { heading: "reference", pages: [
-    { href: "/docs/api", label: "API" },
-    { href: "/docs/examples", label: "Examples" },
-    { href: "/docs/migration", label: "Migrating from 0.2" },
-    { href: "/docs/faq", label: "FAQ" },
+  { heading: "Reference", pages: [
+    { href: "/docs/api", label: "API", short: "API" },
   ] },
 ];
 
-const flat = groups.flatMap((group) => group.pages);
-const index = flat.findIndex((page) => page.href === path);
-const current = index >= 0 ? flat[index] : undefined;
-const previous = index > 0 ? flat[index - 1] : undefined;
-const next = index >= 0 && index < flat.length - 1 ? flat[index + 1] : undefined;
+const pages = groups.flatMap((group) => group.pages);
+const index = pages.findIndex((page) => page.href === path);
+const current = pages[index];
+const previous = index > 0 ? pages[index - 1] : undefined;
+const next = index >= 0 && index < pages.length - 1 ? pages[index + 1] : undefined;
 
 const siteUrl = "https://storyteller.lovelaces.io";
 const schema = [
@@ -53,38 +50,49 @@ const schema = [
 ];
 ---
 
-<Base title={`${title} — Storyteller`} description={description} path={path} schema={schema}>
-  <div class="container docs">
-    <nav class="docs-nav" aria-label="Documentation">
+<Base title={`${title}: Storyteller docs`} description={description} path={path} schema={schema}>
+  <div class="c docgrid">
+    <nav class="side" aria-label="Docs">
       {groups.map((group) => (
-        <div class="docs-nav-group">
-          <p class="docs-nav-heading">{group.heading}</p>
-          {group.pages.map((page) => (
-            <a href={page.href} class={page.href === path ? "active" : undefined} aria-current={page.href === path ? "page" : undefined}>{page.label}</a>
-          ))}
-        </div>
+        <>
+          <h2>{group.heading}</h2>
+          {group.pages.map((page) => <a href={page.href} aria-current={page.href === path ? "page" : undefined}>{page.label}</a>)}
+        </>
       ))}
-      <div class="docs-nav-group">
-        <p class="docs-nav-heading">machine-readable</p>
-        <a href="/llms.txt">llms.txt</a>
-        <a href="/llms-full.txt">llms-full.txt</a>
-      </div>
+      <a href="/docs#coming-from-an-older-version">Coming from an older version?</a>
     </nav>
 
-    <article class="docs-content" data-pagefind-body>
+    <article class="doc" data-pagefind-body>
+      <nav class="pills" aria-label="Docs pages" data-pagefind-ignore>
+        {pages.map((page) => <a href={page.href} aria-current={page.href === path ? "page" : undefined}>{page.short}</a>)}
+      </nav>
       <slot />
-      <AgentLinks />
-      <nav class="docs-prev-next" aria-label="Pagination">
-        {previous ? <a href={previous.href}><span class="docs-prev-next-label">previous</span>{previous.label}</a> : <span />}
-        {next ? <a href={next.href} class="next"><span class="docs-prev-next-label">next</span>{next.label}</a> : <span />}
+      <nav class="pager" aria-label="Previous and next" data-pagefind-ignore>
+        {previous && <a href={previous.href}><span>Previous</span>{previous.label}</a>}
+        {next && <a class="next" href={next.href}><span>Next</span>{next.label}</a>}
       </nav>
     </article>
 
     {sections.length > 1 && (
-      <aside class="docs-rail" aria-label="On this page">
-        <p class="docs-nav-heading">on this page</p>
+      <nav class="rail" aria-label="On this page">
+        <h2>On this page</h2>
         {sections.map((section) => <a href={`#${section.id}`}>{section.label}</a>)}
-      </aside>
+      </nav>
     )}
   </div>
 </Base>
+
+<script>
+  // Mark the section being read in the rail: the last heading that has passed the top of the window
+  const railLinks = [...document.querySelectorAll<HTMLAnchorElement>(".rail a")];
+  const headings = railLinks.map((link) => document.getElementById(link.hash.slice(1))).filter((heading): heading is HTMLElement => heading !== null);
+  const mark = () => {
+    const passed = headings.filter((heading) => heading.getBoundingClientRect().top < 120);
+    const reading = passed.at(-1) ?? headings[0];
+    for (const link of railLinks) link.classList.toggle("on", link.hash === `#${reading?.id}`);
+  };
+  if (headings.length > 0) {
+    addEventListener("scroll", mark, { passive: true });
+    mark();
+  }
+</script>

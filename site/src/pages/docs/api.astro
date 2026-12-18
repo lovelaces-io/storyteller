@@ -1,117 +1,130 @@
 ---
 import DocsLayout from "../../layouts/DocsLayout.astro";
-import Terminal from "../../components/Terminal.astro";
-import { audienceMemberCode, outputReferenceCode, singletonCode } from "../../content/samples";
-const sections = [{"id": "constructor", "label": "Constructor"}, {"id": "storyteller", "label": "Storyteller"}, {"id": "audiences", "label": "Audiences"}, {"id": "shared-instance", "label": "Shared instance"}, {"id": "formatting", "label": "Formatting"}, {"id": "normalization", "label": "Normalization"}, {"id": "stores", "label": "Stores"}, {"id": "the-record", "label": "The record"}];
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "storyteller", label: "storyteller()" },
+  { id: "env-vars", label: "Env vars" },
+  { id: "the-teller", label: "The teller" },
+  { id: "the-open-story", label: "The open story" },
+  { id: "the-record", label: "The record" },
+  { id: "rows", label: "Rows" },
+  { id: "helpers", label: "Helpers" },
+  { id: "the-command", label: "The command" },
+];
+
+const imports = `import { storyteller, retell, row, momentRows, isStory, isChapter } from "@lovelaces-io/storyteller";`;
+
+const record = `type Story = {
+  description: string;
+  who?: JsonValue; what?: JsonValue; where?: JsonValue;
+  when: string;                  // ISO time it began
+  why?: Why;                     // why it failed
+  status: "ok" | "snag" | "failed";
+  took: number;                  // milliseconds
+  moments: (Moment | Story)[];   // a chapter is a story among the moments
+  dropped?: number;              // stories dropped before this one
+};
+
+type Moment = {
+  description?: string;
+  who?: JsonValue; what?: JsonValue; where?: JsonValue;
+  when: string;
+  why?: Why;
+};`;
+
+const commands = `$ npx @lovelaces-io/storyteller init [--no-install]
+$ npx @lovelaces-io/storyteller upgrade [folder] [--json]`;
 ---
 
-<DocsLayout title="API" description="Every method, option, and type on the Storyteller public surface." path="/docs/api" sections={sections}>
-  <h1>API reference</h1>
-  <p class="lede">Everything on the public surface. For narrative and examples, start with <a href="/docs">Getting started</a>.</p>
+<DocsLayout title="API" description="Everything @lovelaces-io/storyteller exports: storyteller(), the teller, the open story, the record, rows and the command." path="/docs/api" sections={sections}>
+  <h1>API</h1>
+  <p class="lede">Everything <code class="i">@lovelaces-io/storyteller</code> 1.0 exports. For reading stories back, see <a href="/docs/storyreader">Storyreader</a>.</p>
+  <Code code={imports} />
 
-  <h2 id="constructor">Constructor<a class="heading-anchor" href="#constructor" aria-label="Link to this section">#</a></h2>
-  <table>
-    <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+  <Heading id="storyteller">storyteller(settings?)</Heading>
+  <p>Makes a teller. Make one for the whole app, usually in <code class="i">storyteller.ts</code>, and import it wherever work begins. Every setting is optional.</p>
+  <div class="table"><table>
+    <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>origin</code></td><td>—</td><td><code>{'{ who, what, where }'}</code>, attached to every story. Normalized like any context.</td></tr>
-      <tr><td><code>narration</code></td><td><code>collected</code></td><td><code>collected</code> or <code>live</code>. Env: <code>STORYTELLER_NARRATION</code></td></tr>
-      <tr><td><code>format</code></td><td><code>text</code></td><td>Which default audience: console for <code>text</code>, NDJSON for <code>ndjson</code>. Env: <code>STORYTELLER_FORMAT</code></td></tr>
-      <tr><td><code>level</code></td><td><code>info</code></td><td>Minimum level delivered. Env: <code>STORYTELLER_LEVEL</code></td></tr>
-      <tr><td><code>audiences</code></td><td><code>[]</code></td><td>Registered on top of the default</td></tr>
-      <tr><td><code>audience</code></td><td>—</td><td>Share another storyteller's registry; no default is added</td></tr>
-      <tr><td><code>onAudienceError</code></td><td>throttled warning</td><td>Called when an audience throws or rejects</td></tr>
-      <tr><td><code>maxInFlight</code></td><td><code>1000</code></td><td>Deliveries in flight per audience before beats are dropped</td></tr>
+      <tr><td><code class="i">who</code></td><td>Who tells these stories, on every story: an app, a service, a job. Any value.</td></tr>
+      <tr><td><code class="i">where</code></td><td>Where they happen, on every story: a region, a host. Any value.</td></tr>
+      <tr><td><code class="i">live</code></td><td><code class="i">true</code> prints each moment as it happens, as well as the story when it ends.</td></tr>
+      <tr><td><code class="i">format</code></td><td><code class="i">"text"</code> (default) prints a card, <code class="i">"json"</code> one JSON line per story, <code class="i">"none"</code> nothing.</td></tr>
+      <tr><td><code class="i">colors</code></td><td>Color the card. Left out, it follows the terminal and <code class="i">NO_COLOR</code>.</td></tr>
+      <tr><td><code class="i">redact</code></td><td><code class="i">false</code> keeps secrets as they are. A function runs on every text value after the built-in rules.</td></tr>
+      <tr><td><code class="i">audiences</code></td><td>Where finished stories go: <code class="i">(story) =&gt; …</code> or <code class="i">&#123; name, hear &#125;</code>.</td></tr>
+      <tr><td><code class="i">maxInFlight</code></td><td>Stories in delivery at once before new ones are dropped and counted. Default 1,000.</td></tr>
+      <tr><td><code class="i">onAudienceError</code></td><td><code class="i">(error, audienceName) =&gt; …</code> when an audience throws. Left out, it's printed.</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
-  <h2 id="storyteller">Storyteller<a class="heading-anchor" href="#storyteller" aria-label="Link to this section">#</a></h2>
-  <table>
-    <thead><tr><th>Member</th><th>Returns</th><th>Description</th></tr></thead>
+  <Heading id="env-vars">Env vars</Heading>
+  <p>A setting in code always wins. These fill in what code leaves out.</p>
+  <div class="table"><table>
+    <thead><tr><th>Variable</th><th>Same as</th></tr></thead>
     <tbody>
-      <tr><td><code>report(input, context?)</code></td><td><code>this</code></td><td>Report a beat. Any value. Context: <code>who</code>, <code>what</code>, <code>where</code>, <code>error</code>, <code>level</code>, <code>live</code>, <code>to</code></td></tr>
-      <tr><td><code>finish(title, options?)</code></td><td><code>{'{ to }'}</code></td><td>Emit the collected story. Options: <code>level</code>, <code>error</code>. Call <code>.to()</code> synchronously.</td></tr>
-      <tr><td><code>narrate(mode)</code></td><td><code>this</code></td><td>Switch narration at runtime</td></tr>
-      <tr><td><code>chapter(options?)</code></td><td><code>Storyteller</code></td><td>A child storyteller linked by <code>parentStoryId</code></td></tr>
-      <tr><td><code>reset()</code></td><td><code>this</code></td><td>Drop collected beats without emitting; new story id</td></tr>
-      <tr><td><code>summarize(options?)</code></td><td><code>FormattedReport</code></td><td>Preview the current beats as a report</td></tr>
-      <tr><td><code>currentStoryId</code></td><td><code>string</code></td><td>The id beats are being tagged with</td></tr>
-      <tr><td><code>audience</code></td><td><code>AudienceRegistry</code></td><td><code>add</code>, <code>remove</code>, <code>has</code>, <code>names</code></td></tr>
+      <tr><td><code class="i">STORYTELLER_FORMAT=json</code></td><td><code class="i">format: "json"</code>. Also <code class="i">text</code> or <code class="i">none</code>.</td></tr>
+      <tr><td><code class="i">STORYTELLER_LIVE=1</code></td><td><code class="i">live: true</code></td></tr>
+      <tr><td><code class="i">STORYTELLER_COLOR=0</code></td><td><code class="i">colors: false</code>. <code class="i">1</code> turns color on.</td></tr>
+      <tr><td><code class="i">NO_COLOR</code>, <code class="i">FORCE_COLOR</code></td><td>Color off, or on even when output isn't a terminal</td></tr>
     </tbody>
-  </table>
-  <!-- docs-check: allow-deprecated -->
-  <p style="color: var(--text-muted); font-size: 0.9rem;"><strong>Deprecated, removed at 1.0:</strong> <code>note()</code> → <code>report()</code>, <code>tell()</code> → <code>finish()</code>, <code>warn()</code> → <code>finish(title, {'{ level: "warn" }'})</code>, <code>oops()</code> → <code>finish(title, {'{ level: "oops", error }'})</code>. They behave identically. See <a href="/docs/migration">migrating from 0.2</a>.</p>
+  </table></div>
 
-  <h2 id="audiences">Audiences<a class="heading-anchor" href="#audiences" aria-label="Link to this section">#</a></h2>
-  <Terminal title="AudienceMember" code={audienceMemberCode} />
-  <table>
-    <thead><tr><th>Function</th><th>Hears</th><th>Description</th></tr></thead>
+  <Heading id="the-teller">The teller</Heading>
+  <div class="table"><table>
+    <thead><tr><th>Call</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>consoleAudience(options?)</code></td><td>notes, stories</td><td>Default. Compact line per beat, grouped block per story</td></tr>
-      <tr><td><code>dbAudience(insert)</code></td><td>stories at warn/oops</td><td>Persists via your insert function</td></tr>
-      <tr><td><code>ndjsonAudience(options?)</code></td><td>notes, stories</td><td>One JSON object per line. Options: <code>stream</code>, <code>name</code>, <code>level</code></td></tr>
-      <tr><td><code>storeAudience(store, options?)</code></td><td>stories, every level</td><td>Keeps stories in a <a href="#stores">store</a>. Options: <code>name</code>, <code>level</code>, <code>accepts</code></td></tr>
+      <tr><td><code class="i">teller.story(description, details?, work)</code></td><td>Tells the story of one piece of work. Ends when <code class="i">work</code> returns, fails and rethrows when it throws. Resolves with what <code class="i">work</code> returned, once every audience has the story.</td></tr>
+      <tr><td><code class="i">teller.begin(description, details?)</code></td><td>Starts a story to end yourself, for work that spans callbacks or events.</td></tr>
+      <tr><td><code class="i">teller.flush()</code></td><td>Resolves when every story still being delivered has reached its audiences.</td></tr>
     </tbody>
-  </table>
+  </table></div>
+  <p><code class="i">details</code> are the story's own <code class="i">who</code>, <code class="i">what</code> and <code class="i">where</code>.</p>
 
-  <h2 id="shared-instance">Shared instance<a class="heading-anchor" href="#shared-instance" aria-label="Link to this section">#</a></h2>
-  <p><code>useStoryteller()</code> returns the same instance everywhere in a process — services, middleware, and components contributing to one story.</p>
-  <Terminal title="singleton.ts" code={singletonCode} />
-
-  <h2 id="formatting">Formatting<a class="heading-anchor" href="#formatting" aria-label="Link to this section">#</a></h2>
-  <table>
-    <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+  <Heading id="the-open-story">The open story</Heading>
+  <p>The <code class="i">story</code> you're handed is a function.</p>
+  <div class="table"><table>
+    <thead><tr><th>Call</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>formatStory(event, options?)</code></td><td><code>FormattedReport</code></td><td>One story as readable text plus structured data</td></tr>
-      <tr><td><code>writeStoryReport(stories, options?)</code></td><td><code>string</code></td><td>Many stories, grouped by day</td></tr>
-      <tr><td><code>formatDuration(ms)</code></td><td><code>string</code></td><td><code>340ms</code>, <code>3.4s</code>, <code>2:05m</code></td></tr>
+      <tr><td><code class="i">story(description, details?)</code></td><td>Adds a moment. <code class="i">details</code> takes <code class="i">who</code>, <code class="i">what</code>, <code class="i">where</code> and <code class="i">why</code>.</td></tr>
+      <tr><td><code class="i">story(details)</code></td><td>Adds a moment with only the Ws.</td></tr>
+      <tr><td><code class="i">story.chapter(description, work)</code></td><td>Runs part of the work as a chapter, with its own status and time.</td></tr>
+      <tr><td><code class="i">story.chapter(description)</code></td><td>Starts a chapter to end yourself.</td></tr>
+      <tr><td><code class="i">story.end()</code></td><td>Ends the story. Ending twice does nothing.</td></tr>
+      <tr><td><code class="i">story.fail(why)</code></td><td>Ends it as failed, with why.</td></tr>
     </tbody>
-  </table>
-  <table>
-    <thead><tr><th>Report option</th><th>Default</th><th></th></tr></thead>
-    <tbody>
-      <tr><td><code>detail</code></td><td><code>"normal"</code></td><td><code>"brief"</code> · <code>"normal"</code> · <code>"full"</code></td></tr>
-      <tr><td><code>colors</code></td><td><code>true</code></td><td>ANSI colors</td></tr>
-      <tr><td><code>noteLimit</code></td><td><code>50</code></td><td>Maximum beats shown</td></tr>
-      <tr><td><code>showData</code></td><td><code>true</code></td><td>Include the JSON block</td></tr>
-      <tr><td><code>timezone</code></td><td>system</td><td>IANA timezone</td></tr>
-      <tr><td><code>locale</code></td><td><code>"en-US"</code></td><td>Date formatting</td></tr>
-    </tbody>
-  </table>
+  </table></div>
 
-  <h2 id="normalization">Normalization<a class="heading-anchor" href="#normalization" aria-label="Link to this section">#</a></h2>
-  <p><code>normalizeValue(input, options?)</code> turns any value into JSON-safe data and never throws. <code>report()</code> calls it for you; it's exported for when you need it directly.</p>
-  <table>
-    <thead><tr><th>Option</th><th>Default</th></tr></thead>
-    <tbody>
-      <tr><td><code>maxDepth</code></td><td><code>6</code></td></tr>
-      <tr><td><code>maxArrayLength</code></td><td><code>100</code></td></tr>
-      <tr><td><code>maxProperties</code></td><td><code>100</code></td></tr>
-      <tr><td><code>maxStringLength</code></td><td><code>8000</code></td></tr>
-      <tr><td><code>redactKeys</code></td><td>password, token, secret, apiKey, authorization, cookie, sessionId, privateKey, …</td></tr>
-      <tr><td><code>redact</code></td><td><code>true</code></td></tr>
-      <tr><td><code>redactValues</code></td><td><code>"balanced"</code> — recognisable secret formats inside any string, and secret-shaped keys; <code>"strict"</code> also removes long random-looking runs; <code>"off"</code> matches key names only</td></tr>
-    </tbody>
-  </table>
-  <p><code>auditRedaction(value)</code> reports what redaction would remove — path, reason, a four-character preview — without changing anything. <code>redactString(text)</code> and <code>redactJson(value)</code> apply it to data you already hold.</p>
+  <Heading id="the-record">The record</Heading>
+  <p>Every audience gets the same object, ready for <code class="i">JSON.stringify</code>. Fields always come in this order, and absent ones are left out.</p>
+  <Code code={record} />
+  <p><code class="i">isStory(value)</code> checks that a value has a story's shape. <code class="i">isChapter(moment)</code> tells a chapter from a moment.</p>
 
-  <h2 id="stores">Stores<a class="heading-anchor" href="#stores" aria-label="Link to this section">#</a></h2>
-  <p>Where stories go and how they come back. The narrative is on <a href="/docs/library">The Library</a>; this is the surface.</p>
-  <table>
-    <thead><tr><th>Export</th><th>Description</th></tr></thead>
+  <Heading id="rows">row(story) and momentRows(story)</Heading>
+  <p>A standard shape for a database, if you want columns. Saving the story as one JSON column works just as well.</p>
+  <div class="table"><table>
+    <thead><tr><th>Function</th><th>Gives</th></tr></thead>
     <tbody>
-      <tr><td><code>StoryStore</code></td><td><code>append(event)</code>, <code>get(storyId)</code>, <code>query(criteria)</code>, <code>children(parentStoryId)</code>, <code>prune(before)</code></td></tr>
-      <tr><td><code>StoryQuery</code></td><td><code>since</code>, <code>until</code>, <code>level</code>, <code>minimumLevel</code>, <code>about</code>, <code>from</code>, <code>parentStoryId</code>, <code>slowerThanMs</code>, <code>failed</code>, <code>limit</code>, <code>offset</code>, <code>order</code></td></tr>
-      <tr><td><code>memoryStore(options?)</code></td><td>The reference store: a bounded map (<code>capacity</code>, default 10 000), browser-safe</td></tr>
-      <tr><td><code>fileStore(path)</code></td><td>One JSON-lines file, append-only, <code>prune</code> rewrites it. Node only, from <code>@lovelaces-io/storyteller/store/file</code></td></tr>
-      <tr><td><code>stories(store)</code></td><td>The vocabulary: <code>about</code>, <code>from</code>, <code>level</code>, <code>atLeast</code>, <code>failing</code>, <code>succeeding</code>, <code>slowerThan</code>, <code>since</code>, <code>until</code>, <code>under</code>, <code>newest</code>, <code>oldest</code>, <code>limit</code>, <code>skip</code>; then <code>all()</code>, <code>first()</code>, <code>count()</code>, or just <code>await</code> it</td></tr>
-      <tr><td><code>parseDuration(input)</code></td><td><code>"30s"</code>, <code>"5m"</code>, <code>"24h"</code>, <code>"7d"</code>, <code>"2w"</code> or milliseconds; throws on anything else</td></tr>
-      <tr><td><code>canonicalRow(story)</code></td><td>The columns an adapter stores: ids, timestamp, level, title, flattened origin, duration, error message, notes, <code>search_text</code>, the whole record</td></tr>
-      <tr><td><code>matchesQuery(story, criteria)</code> / <code>applyQuery(stories, criteria)</code></td><td>The reference matcher an adapter's own query must agree with</td></tr>
+      <tr><td><code class="i">row(story)</code></td><td>One row: <code class="i">ref</code>, <code class="i">description</code>, <code class="i">who</code>, <code class="i">status</code>, <code class="i">when</code>, <code class="i">took</code>, <code class="i">why</code> (the story's, or its first snag's) and the whole <code class="i">story</code>.</td></tr>
+      <tr><td><code class="i">momentRows(story)</code></td><td>One row per moment: the story's <code class="i">ref</code>, an <code class="i">index</code>, the chapter <code class="i">path</code> (<code class="i">Reconcile account #2</code>), <code class="i">description</code>, the Ws as text, <code class="i">when</code>, <code class="i">at</code> (milliseconds since the story began) and <code class="i">why</code>.</td></tr>
     </tbody>
-  </table>
-  <p>Read-only access for agents is a separate package, <code>@lovelaces-io/storyteller-mcp</code>: see <a href="/docs/library#librarian">the Librarian</a>.</p>
+  </table></div>
+  <p>The <code class="i">ref</code> is the same one storyreader shows.</p>
 
-  <h2 id="the-record">The record<a class="heading-anchor" href="#the-record" aria-label="Link to this section">#</a></h2>
-  <p>Exactly what <code>JSON.stringify(event)</code> produces. Every field has a job.</p>
-  <Terminal title="JSON.stringify(event)" code={outputReferenceCode} />
+  <Heading id="helpers">Helpers</Heading>
+  <div class="table"><table>
+    <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code class="i">retell(story, &#123; colors? &#125;)</code></td><td>The story card as text, the same one the terminal shows. Useful in tests and in audiences that send text.</td></tr>
+      <tr><td><code class="i">normalizeValue(value)</code></td><td>What every value goes through on its way into a story: any value in, plain JSON out, secrets redacted. Never throws.</td></tr>
+      <tr><td><code class="i">normalizeError(error)</code></td><td>The same for an error: name, message, stack and cause.</td></tr>
+    </tbody>
+  </table></div>
+
+  <Heading id="the-command">The command</Heading>
+  <Code title="terminal" code={commands} lang="sh" />
+  <p><code class="i">init</code> installs the package, writes <code class="i">storyteller.ts</code> (or <code class="i">.js</code>) and adds a short guide to <code class="i">AGENTS.md</code>, or <code class="i">CLAUDE.md</code> if you have one. <code class="i">--no-install</code> skips the install. Running it again never overwrites your <code class="i">storyteller.ts</code> and only refreshes its own section of the guide.</p>
+  <p><code class="i">upgrade</code> lists every 0.x call in a project as <code class="i">file:line</code>, with what to write instead. <code class="i">--json</code> is for agents. It reads files and changes nothing.</p>
 </DocsLayout>

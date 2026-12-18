@@ -1,0 +1,85 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Code from "../../components/Code.astro";
+import Heading from "../../components/Heading.astro";
+
+const sections = [
+  { id: "status", label: "Status" },
+  { id: "snags", label: "Snags" },
+  { id: "when-the-work-throws", label: "When the work throws" },
+  { id: "ending-it-yourself", label: "Ending it yourself" },
+  { id: "mistakes-it-catches", label: "Mistakes it catches" },
+];
+
+const snag = `await teller.story("Checkout", async (story) => {
+  try {
+    await charge(cart);
+  } catch (error) {
+    story("Gateway timeout, retrying", { where: "stripe", why: error });
+    await charge(cart);
+  }
+  story("Charged");
+});`;
+
+const thrown = `await teller.story("Checkout", { what: { order: "b07" } }, async (story) => {
+  story("Charging card", { where: "stripe" });
+  await charge(cart);   // throws: card declined
+});`;
+
+const failedCard = `failed  Checkout {order=b07}  shop · 3.0s · 1 moment
+14:31:00  Charging card  @stripe
+          why: card declined`;
+
+const why = `"why": {
+  "name": "Error",
+  "message": "card declined",
+  "stack": "Error: card declined\\n    at …",
+  "cause": {
+    "name": "Error",
+    "message": "insufficient funds",
+    "stack": "Error: insufficient funds\\n    at …"
+  }
+}`;
+
+const begin = `const story = teller.begin("Import", { what: { file: name } });
+stream.on("data", (rows) => story("Read rows", { what: { count: rows.length } }));
+stream.on("end", () => story.end());
+stream.on("error", (error) => story.fail(error));`;
+---
+
+<DocsLayout title="Snags and failures" description="A snag is a moment with a why: the work went on, but something is worth a look. A failed story ended with an error." path="/docs/snags" sections={sections}>
+  <h1>Snags and failures</h1>
+  <p class="lede">Something went wrong, but the work went on: that's a snag. The work stopped with an error: that's a failure. The story's status says which, and its why says what happened.</p>
+
+  <Heading id="status">Status</Heading>
+  <div class="table"><table>
+    <thead><tr><th>Status</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td><code class="i">ok</code></td><td>Every moment went to plan.</td></tr>
+      <tr><td><code class="i">snag</code></td><td>A moment has a why, or a chapter didn't go to plan, but the work finished.</td></tr>
+      <tr><td><code class="i">failed</code></td><td>The work threw, or you called <code class="i">story.fail()</code>. The story's own <code class="i">why</code> says why.</td></tr>
+    </tbody>
+  </table></div>
+
+  <Heading id="snags">Snags</Heading>
+  <p>Give a moment a <code class="i">why</code> and it's a snag. A retry, a fallback, a slow answer: anything a reader would want to know about, even though the work went on.</p>
+  <Code title="checkout.ts" code={snag} />
+
+  <Heading id="when-the-work-throws">When the work throws</Heading>
+  <p>You don't need a <code class="i">try</code> or a <code class="i">catch</code>. If the work throws, the story fails with the error as its <code class="i">why</code>, then the error carries on to your code as before.</p>
+  <Code title="checkout.ts" code={thrown} />
+  <Code title="terminal" code={failedCard} lang="text" />
+  <p>The error is kept whole, its cause chain too, as plain JSON:</p>
+  <Code title="the same story, as JSON" note="its why" code={why} lang="json" />
+
+  <Heading id="ending-it-yourself">Ending it yourself</Heading>
+  <p>For work that spans callbacks or events, start the story with <code class="i">teller.begin()</code> and end it once, with <code class="i">story.end()</code> or <code class="i">story.fail(why)</code>. Both resolve when every audience has the story. Ending twice does nothing.</p>
+  <Code title="import.ts" code={begin} />
+
+  <Heading id="mistakes-it-catches">Mistakes it catches</Heading>
+  <ul>
+    <li><b>A story that never ends.</b> When the process exits, Storyteller names every story that hadn't ended, such as one from <code class="i">begin()</code> that was never ended.</li>
+    <li><b>A moment after the end.</b> It's ignored, with one warning naming the story.</li>
+    <li><b>A broken audience.</b> Its error is reported once, with the audience's name, and the app keeps going.</li>
+  </ul>
+</DocsLayout>
