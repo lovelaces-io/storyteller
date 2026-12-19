@@ -7,6 +7,7 @@ import guide from "../../../../packages/core/snippets/agents-section.md?raw";
 
 const sections = [
   { id: "set-it-up", label: "Set it up" },
+  { id: "the-skill", label: "The skill" },
   { id: "the-guide", label: "The guide" },
   { id: "where-agents-look", label: "Where agents look" },
   { id: "output-a-program-can-read", label: "Output for programs" },
@@ -14,6 +15,7 @@ const sections = [
 ];
 
 const setup = "Add Storyteller logging to this project. Run npx @lovelaces-io/storyteller init, then follow the guide it adds to AGENTS.md: one story for each request handler and background job, and let errors throw.";
+const installSkill = "/plugin install storyteller --marketplace lovelaces-io/storyteller";
 const read = "Read our logs with npx @lovelaces-io/storyreader. Start with recap --json, then gist <ref> --json for any story that needs a closer look.";
 const guideBody = guide.replace(/<!--[^>]*-->\n?/g, "").trim();
 
@@ -30,6 +32,11 @@ const json = `$ STORYTELLER_FORMAT=json node checkout.js
   <div class="way"><pre>{setup}</pre><button class="copy" type="button" data-copy={setup}>copy prompt</button></div>
   <p>It runs <code class="i">init</code>, which writes your <code class="i">storyteller.ts</code> and adds the guide below to <code class="i">AGENTS.md</code> (or <code class="i">CLAUDE.md</code>). Then it wraps your handlers and jobs in stories. Review the change like any other.</p>
 
+  <Heading id="the-skill">The skill</Heading>
+  <p>The <code class="i">storyteller</code> skill teaches a coding agent when Storyteller fits, how to set it up, and how to move existing logging over. Agents that support skills load it when the work calls for it, even in a project that doesn't use Storyteller yet. In Claude Code:</p>
+  <div class="way"><pre>{installSkill}</pre><button class="copy" type="button" data-copy={installSkill}>copy</button></div>
+  <p>For other agents, copy <a href="https://github.com/lovelaces-io/storyteller/tree/main/packages/core/skills/storyteller"><code class="i">skills/storyteller</code></a> into your agent's skills folder. It also ships in the package, next to <code class="i">AGENTS.md</code>.</p>
+
   <Heading id="the-guide">The guide your agents read</Heading>
   <p>This is the section <code class="i">init</code> adds. It sits between two markers, so running <code class="i">init</code> again refreshes it and leaves the rest of the file alone. You can paste it in yourself instead.</p>
   <Code title="AGENTS.md" note="added by init" code={guideBody} lang="text" />
@@ -37,7 +44,7 @@ const json = `$ STORYTELLER_FORMAT=json node checkout.js
   <Heading id="where-agents-look">Where agents look</Heading>
   <ul>
     <li><b>Your repo:</b> the guide in <code class="i">AGENTS.md</code> or <code class="i">CLAUDE.md</code>.</li>
-    <li><b>The package:</b> <code class="i">node_modules/@lovelaces-io/storyteller/AGENTS.md</code>, the full guide, and <code class="i">llms.txt</code>, the short one. They match the version installed.</li>
+    <li><b>The package:</b> in <code class="i">node_modules/@lovelaces-io/storyteller/</code>, <code class="i">AGENTS.md</code> is the full guide, <code class="i">llms.txt</code> the short one, and <code class="i">skills/storyteller</code> the skill. They match the version installed.</li>
     <li><b>This site:</b> <a href="/llms.txt">llms.txt</a> and <a href="/llms-full.txt">llms-full.txt</a>, served from the same files.</li>
   </ul>
 

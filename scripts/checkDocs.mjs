@@ -12,6 +12,7 @@ const FILES = [
   "AGENTS.md",
   "packages/core/AGENTS.md",
   "packages/core/llms.txt",
+  "packages/core/skills/storyteller/SKILL.md",
   "docs/API.md",
   "packages/reader/README.md",
 ];

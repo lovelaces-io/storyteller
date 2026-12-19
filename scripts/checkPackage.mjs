@@ -25,8 +25,8 @@ const PACKAGES = [
     dir: "packages/core",
     allowedDependencies: [],
     copies: ["README.md", "LICENSE"],
-    allowed: /^(dist\/|snippets\/agents-section\.md$|llms\.txt$|AGENTS\.md$|README\.md$|LICENSE$|package\.json$)/,
-    required: ["README.md", "LICENSE", "package.json", "dist/index.js", "dist/index.cjs", "dist/index.d.ts", "dist/index.d.cts", "dist/cli.cjs", "llms.txt", "AGENTS.md"],
+    allowed: /^(dist\/|snippets\/agents-section\.md$|skills\/storyteller\/SKILL\.md$|llms\.txt$|AGENTS\.md$|README\.md$|LICENSE$|package\.json$)/,
+    required: ["README.md", "LICENSE", "package.json", "dist/index.js", "dist/index.cjs", "dist/index.d.ts", "dist/index.d.cts", "dist/cli.cjs", "llms.txt", "AGENTS.md", "skills/storyteller/SKILL.md"],
     // The size the site and README quote. Raise it on purpose, never by accident.
     sizeLimit: { file: "dist/index.js", gzipBytes: SIZE_LIMIT_CORE },
   },

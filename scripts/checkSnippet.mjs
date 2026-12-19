@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 
 const CANONICAL = "packages/core/snippets/agents-section.md";
-const MUST_EMBED = ["README.md"];
+const MUST_EMBED = ["README.md", "packages/core/skills/storyteller/SKILL.md"];
 const MAX_LINES = 40;
 
 const snippet = readFileSync(CANONICAL, "utf8").trim();
