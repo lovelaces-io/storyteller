@@ -67,7 +67,8 @@
       if (!e) return;
       const res = await e.search(q);
       const data = await Promise.all(res.results.slice(0, 8).map((r) => r.data()));
-      items = data.map((d) => ({ url: d.url, title: d.meta.title ?? d.url, excerpt: d.excerpt }));
+      // Pagefind names pages by folder (/docs/snags/); the site's addresses have no trailing slash
+      items = data.map((d) => ({ url: d.url.replace(/(.)\/$/, "$1"),title: d.meta.title ?? d.url, excerpt: d.excerpt }));
       selected = 0; render();
     }, 80);
   });
