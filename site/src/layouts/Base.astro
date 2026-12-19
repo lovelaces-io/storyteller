@@ -10,18 +10,26 @@ interface Props {
   path?: string;
   /** Extra JSON-LD objects for this page, merged into the graph */
   schema?: Record<string, unknown>[];
+  /** Keep this page out of search results, such as the 404 page */
+  noindex?: boolean;
 }
+
+// What the package is, the same on every page: the page's own description
+// describes the page, not the software.
+const softwareDescription = "Logging for TypeScript and JavaScript: one entry per request, job or agent run, with everything that happened in it. Zero dependencies.";
 
 const {
   title,
-  description = "Logging for TypeScript and JavaScript: one entry per request, job or agent run, with everything that happened in it. Zero dependencies.",
+  description = softwareDescription,
   path = "",
   schema = [],
+  noindex = false,
 } = Astro.props;
 
 const siteUrl = "https://storyteller.lovelaces.io";
 const canonicalUrl = `${siteUrl}${path}`;
 const ogImageUrl = `${siteUrl}/og-image.png`;
+const ogImageAlt = "Storyteller: one story for every request. A snag story for a checkout, with its moments and the time each one happened.";
 const github = "https://github.com/lovelaces-io/storyteller";
 const isDocs = path.startsWith("/docs");
 
@@ -32,7 +40,7 @@ const graph = [
     "@id": `${siteUrl}/#software`,
     name: "Storyteller",
     alternateName: "@lovelaces-io/storyteller",
-    description,
+    description: softwareDescription,
     url: siteUrl,
     codeRepository: github,
     programmingLanguage: "TypeScript",
@@ -56,20 +64,24 @@ const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": grap
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
 
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={isDocs ? "article" : "website"} />
     <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:site_name" content="Storyteller by Lovelaces.io" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
 
     <meta name="theme-color" content="#0b0c0d" />
     <meta name="color-scheme" content="dark" />
