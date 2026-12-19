@@ -1,0 +1,15 @@
+{
+  "name": "storyteller",
+  "description": "Storyteller's skill for coding agents: add or clean up logging with one story per request, job or agent run.",
+  "owner": {
+    "name": "Lovelaces.io",
+    "url": "https://lovelaces.io"
+  },
+  "plugins": [
+    {
+      "name": "storyteller",
+      "source": "./packages/core",
+      "description": "Add or clean up logging in TypeScript and JavaScript projects with Storyteller: one story per request, job or agent run."
+    }
+  ]
+}

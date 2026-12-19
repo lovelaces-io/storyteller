@@ -236,6 +236,16 @@ Set `STORYTELLER_LIVE=1` to watch moments as they happen, or `STORYTELLER_FORMAT
 
 Agents can also read [`llms.txt`](https://storyteller.lovelaces.io/llms.txt) and the guide that ships inside the package.
 
+### A skill for coding agents
+
+The `storyteller` skill teaches an agent when Storyteller fits, how to set it up, and how to move existing logging over. Agents that support skills load it when the work calls for it, even in a project that doesn't use Storyteller yet. In Claude Code:
+
+```
+/plugin install storyteller --marketplace lovelaces-io/storyteller
+```
+
+For other agents, the skill is [`packages/core/skills/storyteller/SKILL.md`](https://github.com/lovelaces-io/storyteller/blob/main/packages/core/skills/storyteller/SKILL.md), and it ships in the package at `node_modules/@lovelaces-io/storyteller/skills/storyteller/SKILL.md`. Copy the folder into your agent's skills folder.
+
 ## Read them back
 
 Stories saved as JSON lines can be read by `@lovelaces-io/storyreader`, by a person or an agent:

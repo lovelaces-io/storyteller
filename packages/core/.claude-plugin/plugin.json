@@ -1,0 +1,19 @@
+{
+  "name": "storyteller",
+  "description": "Add or clean up logging in TypeScript and JavaScript projects with Storyteller: one story per request, job or agent run.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Lovelaces.io",
+    "url": "https://lovelaces.io"
+  },
+  "homepage": "https://storyteller.lovelaces.io",
+  "repository": "https://github.com/lovelaces-io/storyteller",
+  "license": "MIT",
+  "keywords": [
+    "logging",
+    "structured-logging",
+    "typescript",
+    "javascript",
+    "agents"
+  ]
+}
