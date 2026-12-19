@@ -19,19 +19,25 @@ if (endCard) {
   endCard.innerHTML = `<div class="card"><div class="h"><span class="lv-info">ok</span><b>storyteller.lovelaces.io</b><span class="m">you · ${sections.length} moments</span></div><ol>${rows.join("")}</ol></div>`;
 }
 
-// The headline's last word changes every few seconds: the old word lifts out, the new one rises in
+// The headline's last word changes every few seconds: the old word lifts out, the new one rises in.
+// Words listed in data-failed-words show in red, the way a failed story does.
 for (const element of document.querySelectorAll<HTMLElement>(".typed")) {
   const words = (element.dataset.words ?? "").split("|");
+  const failedWords = new Set((element.dataset.failedWords ?? "").split("|").filter(Boolean));
   element.innerHTML = `<span class="w"></span>`;
   const slot = element.querySelector<HTMLElement>(".w")!;
-  slot.textContent = words[0] ?? "";
+  const showWord = (word: string) => {
+    slot.textContent = word;
+    element.classList.toggle("is-failed", failedWords.has(word));
+  };
+  showWord(words[0] ?? "");
   if (isStill) continue;
   let wordIndex = 0;
   setInterval(() => {
     slot.classList.add("out");
     setTimeout(() => {
       wordIndex = (wordIndex + 1) % words.length;
-      slot.textContent = words[wordIndex] ?? "";
+      showWord(words[wordIndex] ?? "");
       slot.classList.replace("out", "enter");
       requestAnimationFrame(() => requestAnimationFrame(() => slot.classList.remove("enter")));
     }, 300);
