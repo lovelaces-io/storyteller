@@ -111,6 +111,17 @@ describe("adding moments", () => {
     expect((only(heard).moments[0] as Moment).what).toEqual({ apiKey: "[redacted]" });
   });
 
+  it("redacts environment-style secrets in text, by default", async () => {
+    const { teller, heard } = quietTeller();
+    await teller.story("Deploy", (story) => {
+      story("Ran with API_KEY=abc", { what: "DB_PASSWORD=hunter2secret npm test", why: new Error("refused CLIENT_SECRET='a b'") });
+    });
+    const moment = only(heard).moments[0] as Moment;
+    expect(moment.description).toBe("Ran with API_KEY=[redacted]");
+    expect(moment.what).toBe("DB_PASSWORD=[redacted] npm test");
+    expect((moment.why as { message: string }).message).toBe("refused CLIENT_SECRET=[redacted]");
+  });
+
   it("runs a redact function on every text value, descriptions included", async () => {
     const mask = (text: string) => text.replace(/addr1\w+/g, "addr1…");
     const { teller, heard } = quietTeller({ redact: mask });

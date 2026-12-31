@@ -19,6 +19,7 @@ Storyteller redacts in three places, and none of them is a guarantee.
 - values under **key names** that are secrets by convention (`password`, `token`, `apiKey`, `authorization`, `cookie`, `sessionId`, `privateKey`, and similar — matched regardless of casing and separators), whatever the value is;
 - string values under **secret-shaped keys** (`dbPassword`, `x-api-key`, `STRIPE_SECRET_KEY`, `clientCredential`; and `…token`, `…key`, `…auth` when the value also looks random);
 - **recognisable secret formats inside any string**, including error messages and stack traces: Stripe, OpenAI/Anthropic, GitHub, GitLab, npm, Slack, Google and SendGrid keys, AWS access key ids, JWTs, PEM private keys, `Bearer`/`Basic` credentials, passwords in URL userinfo, and secrets in query parameters. Only the secret span is replaced; the text around it stays.
+- **environment-style settings inside any string**: `DB_PASSWORD=hunter2` becomes `DB_PASSWORD=[redacted]`. The name must be uppercase and end in a secret word (`PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`, `…_KEY` and similar), so `PASSWORD_MIN_LENGTH=8` and `MAX_TOKENS=4096` stay. Lowercase names, values that run over several lines, and unquoted values after their first space are not covered.
 
 **At the storage boundary**, a `StoryStore` runs the same pass again on the way in, so a record fed by hand, or normalized with redaction off, is covered before it becomes durable.
 

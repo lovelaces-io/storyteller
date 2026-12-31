@@ -28,10 +28,45 @@ type Rule = { pattern: RegExp; replacement: string };
 type RuleGroup = { anchor: RegExp; rules: Rule[] };
 
 /**
+ * Names of environment-style settings that hold a secret: `DB_PASSWORD`,
+ * `API_KEY`, `ACCESS_TOKEN`. Uppercase only, so `keyboard=on` is never read.
+ *
+ * The end of the name decides, because that is where a name says what it
+ * holds. `PASSWORD_MIN_LENGTH` is a length and `TOKEN_TTL` a time, so both stay
+ * readable. `MAX_TOKENS=4096` is a count: the plural counts only when the value
+ * isn't a number. Keys that are public or that name data stay too.
+ */
+const SECRET_SETTING_NAME = [
+  "[A-Z0-9_]*",
+  "(?:PASSWORDS?|PASSWD|PASSPHRASE|_PASS|_PWD|SECRETS?|CREDENTIALS?|TOKEN|TOKENS(?!=[\"']?[\\d.,_]+(?![\\w-]))",
+  "|API_?KEYS?|(?:ACCESS|SECRET|PRIVATE)KEY|(?<!PUBLIC|PUBLISHABLE|PRIMARY|FOREIGN|SORT|PARTITION|CACHE)_KEY)",
+  // Which one of several, or `SECRET_KEY_BASE`: still the secret itself
+  "(?:_(?:BASE|OLD|NEW|PREVIOUS|CURRENT|NEXT|PRIMARY|SECONDARY|BACKUP|PROD|PRODUCTION|STAGING|DEV|TEST|LIVE|V?\\d+)){0,3}",
+].join("");
+
+/** A quote that closes text around the setting, as in `{"env":"API_KEY=abc"}`, rather than being part of the value */
+const CLOSING_QUOTE = String.raw`\\?["'\x60](?:[\s,;:)}\]]|$)`;
+
+/**
+ * The value of a setting. Only spaces, line ends and closing quotes stop it, so
+ * no tail of a password is left behind. Every loop repeats a single character:
+ * a repeated group would overflow the stack on a multi-megabyte value.
+ */
+const SETTING_VALUE = [
+  // Quoted, on one line; then the same quotes escaped, inside JSON text
+  String.raw`"[^\n]+?(?<!\\)"|'[^'\n]+'`,
+  String.raw`\\"[^\n]+?\\"|\\'[^\n]+?\\'`,
+  // A quote never closed, because the text was cut short: the rest of the line
+  String.raw`(?!${CLOSING_QUOTE})\\?["'][^\n]+`,
+  // Unquoted
+  String.raw`(?!${CLOSING_QUOTE})\S+?(?=${CLOSING_QUOTE}|\s|$)`,
+].join("|");
+
+/**
  * Grouped by what a string must contain for any rule in the group to match,
  * so one cheap anchor test per group decides whether its rules run. The
- * ordinary string — a sentence, a path, a UUID, a user agent — costs three
- * scans and no replacements.
+ * ordinary string — a sentence, a path, a UUID, a user agent — costs one
+ * scan and no replacements.
  */
 const RULE_GROUPS: RuleGroup[] = [
   {
@@ -70,6 +105,18 @@ const RULE_GROUPS: RuleGroup[] = [
       { pattern: /(:\/\/[^\s/:@]+:)[^\s@/]+(@)/g, replacement: `$1${REDACTED}$2` },
       {
         pattern: /([?&](?:token|access_token|refresh_token|id_token|api_key|apikey|api-key|key|secret|client_secret|password|passwd|pwd|signature|sig|auth|authorization)=)[^&\s#]+/gi,
+        replacement: `$1${REDACTED}`,
+      },
+      // An environment-style name as a parameter: the value ends at the next one
+      { pattern: new RegExp(`([?&]${SECRET_SETTING_NAME}=)[^&\\s#]+`, "g"), replacement: `$1${REDACTED}` },
+    ],
+  },
+  {
+    // Environment-style settings, `DB_PASSWORD=hunter2`: keep the name, drop the value
+    anchor: /[A-Z0-9]=/,
+    rules: [
+      {
+        pattern: new RegExp(`(?<![A-Z0-9_?&])(${SECRET_SETTING_NAME}=)(?![=\\s]|""|''|$)(?:${SETTING_VALUE})`, "g"),
         replacement: `$1${REDACTED}`,
       },
     ],

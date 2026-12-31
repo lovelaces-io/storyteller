@@ -2,6 +2,12 @@
 
 All notable changes to Storyteller will be documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- **Environment-style secrets inside text are redacted.** `DB_PASSWORD=hunter2` in a description, `what`, `why` or error message was stored as it was; now it becomes `DB_PASSWORD=[redacted]`. Quoted values go whole, spaces included. It covers uppercase names that end in a secret word, such as `API_KEY`, `CLIENT_SECRET` and `ACCESS_TOKEN`. Settings that only describe a secret stay readable: `PASSWORD_MIN_LENGTH=8`, `TOKEN_TTL=3600`, `MAX_TOKENS=4096`.
+
 ## 1.0.0 — 2026-12-18
 
 One story per piece of work, logged once as one object. The API is new and smaller; [UPGRADING.md](UPGRADING.md) maps every 0.x call, and `npx @lovelaces-io/storyteller@1 upgrade` finds them in a project. Projects on 0.x keep working: npm never moves them to 1.0 on its own.
