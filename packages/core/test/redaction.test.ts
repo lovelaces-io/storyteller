@@ -83,6 +83,80 @@ describe("redactString", () => {
   });
 });
 
+describe("redactString with environment-style settings", () => {
+  const hidden = (name: string) => `${name}=${REDACTED}`;
+
+  it("hides the value and keeps the name", () => {
+    for (const name of [
+      "DB_PASSWORD", "PGPASSWORD", "MYSQL_PWD", "SMTP_PASS", "SSH_PASSPHRASE", "API_KEY", "APIKEY", "AWS_SECRET_ACCESS_KEY",
+      "CLIENT_SECRET", "ACCESS_TOKEN", "TOKEN", "SECRET_KEY_BASE", "JWT_SECRET_OLD", "API_KEY_2", "API_KEYS", "API_TOKENS",
+    ]) {
+      expect(redactString(`run with ${name}=hunter2secret now`), name).toBe(`run with ${hidden(name)} now`);
+    }
+  });
+
+  it("hides a quoted value whole, spaces and escaped quotes included", () => {
+    expect(redactString(`DB_PASSWORD="correct horse battery" npm test`)).toBe(`${hidden("DB_PASSWORD")} npm test`);
+    expect(redactString(`DB_PASSWORD='correct horse battery' npm test`)).toBe(`${hidden("DB_PASSWORD")} npm test`);
+    expect(redactString(String.raw`DB_PASSWORD="correct \" horse" npm test`)).toBe(`${hidden("DB_PASSWORD")} npm test`);
+    expect(redactString(`API_KEY="cut off mid value\nPORT=80`)).toBe(`${hidden("API_KEY")}\nPORT=80`);
+  });
+
+  it("hides every setting in a list, and numbers when the name says password", () => {
+    expect(redactString("HOST=db\nDB_PASSWORD=12345678\nAPI_KEY=abc\nPORT=5432")).toBe(`HOST=db\n${hidden("DB_PASSWORD")}\n${hidden("API_KEY")}\nPORT=5432`);
+  });
+
+  it("leaves no tail of a value that holds quotes or symbols", () => {
+    expect(redactString(`DB_PASSWORD=a"b'c&d;e,f)g end`)).toBe(`${hidden("DB_PASSWORD")} end`);
+  });
+
+  it("works inside JSON text, colored output and query strings, keeping what follows", () => {
+    expect(redactString(`{"env":"DB_PASSWORD=hunter2","port":5432}`)).toBe(`{"env":"${hidden("DB_PASSWORD")}","port":5432}`);
+    expect(redactString(String.raw`{"out":"ready\nDB_PASSWORD=\"correct horse\" ok"}`)).toBe(String.raw`{"out":"ready\nDB_PASSWORD=[redacted] ok"}`);
+    expect(redactString("\u001b[31mDB_PASSWORD=hunter2 \u001b[0m")).toBe(`\u001b[31m${hidden("DB_PASSWORD")} \u001b[0m`);
+    expect(redactString("https://x.io/cb?API_KEY=abc&DB_PASSWORD=hunter2&page=2")).toBe(`https://x.io/cb?${hidden("API_KEY")}&${hidden("DB_PASSWORD")}&page=2`);
+  });
+
+  it("leaves ordinary text and settings that only describe a secret", () => {
+    for (const text of [
+      "keyboard=on", "PASSWORD_MIN_LENGTH was 8", "PASSWORD_MIN_LENGTH=8", "MAX_TOKENS=4096", "MAX_TOKENS=4096, then more",
+      "TOKEN_TTL=3600", "TOKEN_TYPE=Bearer", "PASSWORD_RESET_URL=https://example.com/reset", "SECRET_NAME=billing-db",
+      "MONKEY=banana", "PWD=/Users/ada/projects", "PRIMARY_KEY=order_id", "SSH_PUBLIC_KEY=ssh-ed25519", "docker run -e KEY=VALUE",
+      "DB_PASSWORD is not set", "DB_PASSWORD=\nPORT=5432", `DB_PASSWORD="" PORT=5432`, "if API_KEY==undefined", `throw new Error("Missing API_KEY=")`,
+    ]) {
+      expect(redactString(text), text).toBe(text);
+    }
+  });
+
+  it("gives the same text when run twice", () => {
+    const once = redactString(`DB_PASSWORD="a b" API_KEY=${SECRETS.stripeLive} AUTH_TOKEN=x https://x.io/?API_KEY=abc&q=1`);
+    expect(redactString(once)).toBe(once);
+  });
+
+  it("stays fast on multi-megabyte strings, even awkward ones, and never throws", () => {
+    const size = 8_000_000;
+    const awkward: Record<string, string> = {
+      logLines: "GET /orders/42 200 in 13ms PORT=5432\n".repeat(size / 37),
+      settings: "DB_PASSWORD=hunter2 ".repeat(size / 20),
+      longName: "A".repeat(size),
+      nearName: "_KEY".repeat(size / 4),
+      longSuffix: "_KEY" + "_1".repeat(size / 2) + "=x",
+      longValue: "DB_PASSWORD=" + "a".repeat(size),
+      quotesInValue: "DB_PASSWORD=" + `x"`.repeat(size / 2),
+      openQuote: `DB_PASSWORD="` + "a ".repeat(size / 2),
+      escapes: `DB_PASSWORD="` + "\\a".repeat(size / 2),
+      backslashes: "DB_PASSWORD=" + "\\".repeat(size),
+      openQuotes: `DB_PASSWORD=" `.repeat(size / 14),
+      digits: "MAX_TOKENS=" + "1".repeat(size) + "x",
+    };
+    for (const [name, text] of Object.entries(awkward)) {
+      const start = performance.now();
+      redactString(text);
+      expect(performance.now() - start, name).toBeLessThan(2000);
+    }
+  });
+});
+
 describe("keyLooksSecret", () => {
   it("catches secret-shaped keys the exact list misses", () => {
     expect(keyLooksSecret("dbPassword", "hunter2")).toBe(true);

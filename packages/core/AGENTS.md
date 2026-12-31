@@ -88,7 +88,7 @@ A chapter that throws fails, and rethrows. Catch it and the parent goes on as a 
 
 ## Secrets
 
-Keys that look secret (`password`, `token`, `apiKey`, `authorization` and others) are masked, and so are tokens found inside text. This is best-effort, by name and pattern. Add your own rule with `redact: (text) => text.replace(...)`, which runs on every text value after the built-in rules. `redact: false` turns redaction off.
+Keys that look secret (`password`, `token`, `apiKey`, `authorization` and others) are masked, and so are tokens and settings such as `DB_PASSWORD=...` found inside text. This is best-effort, by name and pattern. Add your own rule with `redact: (text) => text.replace(...)`, which runs on every text value after the built-in rules. `redact: false` turns redaction off.
 
 ## Output
 
